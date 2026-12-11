@@ -51,8 +51,10 @@ function show(message=""){
 }
 function note(){const el=panel.querySelector(".reference span");if(el)el.textContent=receipt.note;}
 async function request(action){
-  const res=await fetch("api/"+action,action==="config"?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket,station,minutes}),cache:"no-store"});
-  if(!res.ok)throw Error(String(res.status));return res.json();
+  const res=await fetch("api.php?action="+action,action==="config"?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket,station,minutes}),cache:"no-store"});
+  if(!res.ok)throw Error(String(res.status));const data=await res.json();
+  if(data.payload)data.qr=window.miniAutoQR(data.payload);
+  return data;
 }
 async function run(action){
   if(busy)return;
