@@ -7,7 +7,7 @@ Samostatný automat pro dobrovolné dary s českou QR Platbou, ověřením ve Fi
 1. Stáhněte ZIP větve main z GitHubu, rozbalte ho a nahrajte **obsah složky drift-pay-main** do adresáře webu nebo jeho podsložky. Přeneste i skrytý soubor `private/.htaccess`.
 2. Zkopírujte `private/config.example.php` do `private/config.php` a vyplňte vlastní Fio token pouze pro čtení. Přijímací účet je předvyplněný.
 3. Použijte PHP 8.0 nebo novější s cURL. PHP musí mít právo vytvořit adresář `private/data` nebo do něj zapisovat, pokud jej vytvoříte přes FTP. V konfiguraci lze pomocí `data_dir` určit i cestu mimo veřejný adresář webu. Na Apache je složka `private` chráněná pomocí `.htaccess`.
-4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „Dar jsem odeslal“.
+4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „Platbu jsem odeslal“.
 
 ## Evidence a zálohování
 

@@ -55,11 +55,11 @@ final class Donations
             $row = &$state['rows'][$ticket];
             if ($row['movement'] !== null) return null;
             if (!$this->configured() || $row['account_display'] !== $account) {
-                $issue = 'Automatické ověření není dostupné. Ukažte označení daru obsluze.';
+                $issue = 'Automatické ověření není dostupné. Ukažte obsluze variabilní symbol.';
                 return null;
             }
             if ($row['created_day'] < $since) {
-                $issue = 'Starší dar dohledá obsluha podle označení níže.';
+                $issue = 'Starší platbu dohledá obsluha podle variabilního symbolu.';
                 return null;
             }
             if ($action !== 'check') return null;
