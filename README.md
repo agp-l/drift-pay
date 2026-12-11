@@ -1,14 +1,21 @@
 # Mini auto
 
-Samostatný automat pro dobrovolné dary s českou QR Platbou, ověřením ve Fio a odpočtem. Běží na běžném PHP hostingu s MySQL nebo MariaDB. Veškeré soubory včetně písem a QR kodéru jsou připravené k nahrání přes FTP.
+Samostatný automat pro dobrovolné dary s českou QR Platbou, ověřením ve Fio a odpočtem. Běží na běžném PHP hostingu se souborovým úložištěm. Veškeré soubory včetně písem a QR kodéru jsou připravené k nahrání přes FTP.
 
 ## Instalace na hosting nebo XAMPP
 
-1. Připravte databázi MySQL/MariaDB a v phpMyAdmin do ní importujte `database/install.sql`. Skript lze spustit opakovaně.
-2. Stáhněte ZIP větve main z GitHubu, rozbalte ho a zkopírujte **obsah složky drift-pay-main** do adresáře webu nebo do jeho podsložky. V cílovém adresáři mají ležet vedle sebe `index.html`, `api.php` a složka `private`. Přeneste i skrytý soubor `private/.htaccess`.
-3. Zkopírujte `private/config.example.php` do `private/config.php`. Vyplňte databázový server a název databáze v DSN, databázového uživatele, heslo a vlastní Fio token pouze pro čtení. Přijímací účet je předvyplněný. Lokální konfiguraci si při aktualizaci zachovejte.
-4. Zapněte PHP 8.0 nebo novější s rozšířeními PDO MySQL a cURL. Hosting musí umožnit odchozí HTTPS na `fioapi.fio.cz`. Web na tabletech otevřete přes HTTPS, na XAMPP lze použít i localhost.
-5. První tablet otevře `?auto=1`, druhý `?auto=2`. Při načtení `api.php?action=config` znamená `ready: true`, že aplikace vidí konfiguraci a databázi. Připojení k Fio se poprvé ověřuje až po stisku „Dar jsem odeslal“.
+1. Stáhněte ZIP větve main z GitHubu, rozbalte ho a nahrajte **obsah složky drift-pay-main** do adresáře webu nebo jeho podsložky. Přeneste i skrytý soubor `private/.htaccess`.
+2. Zkopírujte `private/config.example.php` do `private/config.php` a vyplňte vlastní Fio token pouze pro čtení. Přijímací účet je předvyplněný.
+3. Použijte PHP 8.0 nebo novější s cURL. PHP musí mít právo vytvořit adresář `private/data` nebo do něj zapisovat, pokud jej vytvoříte přes FTP. V konfiguraci lze pomocí `data_dir` určit i cestu mimo veřejný adresář webu. Na Apache je složka `private` chráněná pomocí `.htaccess`.
+4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „Dar jsem odeslal“.
+
+## Evidence a zálohování
+
+PHP ukládá dary, variabilní symboly, použité pohyby, konec časomíry a čas další kontroly do `private/data/donations.php`. Uvnitř je JSON s ochranným PHP záhlavím. Soubor se vytvoří automaticky. Všechny tablety přistupují ke stejné instalaci na jednom serveru. Souborový systém musí podporovat `flock` a atomické přejmenování. Během čekání na banku zůstává evidence dostupná i ostatním tabletům.
+
+Při aktualizaci zachovejte `private/config.php` a celý adresář s daty. K záloze evidence stačí zkopírovat `donations.php`; uložené verze souboru se nahrazují vždy jako celek. Podrobnosti ostatních pohybů z výpisu se do evidence neukládají.
+
+Pokud jste již provozovali předchozí MySQL verzi a chcete zachovat dary, po dobu přechodu zastavte přístup tabletů. Zachovejte původní konfiguraci s přístupem k databázi, nahrajte nové soubory a před otevřením provozu spusťte `php private/import-mysql.php`. Import je určen pro prázdnou cílovou evidenci. Po ověření lze údaje k MySQL z konfigurace odstranit. Při nové instalaci tento krok přeskočte.
 
 ## Dary a časomíra
 
@@ -16,4 +23,4 @@ Výši darů určuje `rate` a výběr délky odpočtu `minutes` v konfiguraci. V
 
 Kontrolu vyvolávají čekající tablety. Všechna stanoviště používají společný výpis nejvýše jednou za minutu. Po shodě účtu, měny, částky a VS se spustí odpočet podle času serveru. Po obnovení stránky se pokračuje ve stejné jízdě. Starší neověřené dary po sedmi dnech dohledá obsluha ručně. Pokud spojení s bankou selže, diagnostika pro správce je v PHP error logu.
 
-Bankovní klient, kontrola pohybů a tvorba českých platebních údajů pocházejí z projektu agp-l/simple-store. Mini auto má vlastní konfiguraci a databázi. Přechod z dřívější ukázky na ChatGPT Sites zahajuje samostatnou evidenci na hostingu.
+Bankovní klient, kontrola pohybů a tvorba českých platebních údajů pocházejí z projektu agp-l/simple-store. Mini auto má vlastní konfiguraci a souborovou evidenci. Přechod z dřívější ukázky na ChatGPT Sites zahajuje samostatnou evidenci na hostingu.

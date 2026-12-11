@@ -19,6 +19,7 @@ try {
     foreach (['BankTransferPayment','FioTransportError','FioStatementClient','FioTransferMatcher'] as $class) {
         require __DIR__.'/private/fio/'.$class.'.php';
     }
+    require __DIR__.'/private/FileStore.php';
     require __DIR__.'/private/Donations.php';
     $path = __DIR__.'/private/config.php';
     if (!is_file($path)) reply(503);
@@ -27,11 +28,8 @@ try {
     foreach ($config['minutes'] as $m) {
         if (!is_int($m) || $m < 1 || $m*$config['rate'] > 9999999) reply(503);
     }
-    $db = new PDO($config['dsn'], $config['db_user'], $config['db_password'], [
-        PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES=>false,
-    ]);
-    $service = new Donations($db, $config, new FioStatementClient());
+    $store = new FileStore($config['data_dir'] ?? __DIR__.'/private/data');
+    $service = new Donations($store, $config, new FioStatementClient());
     $action = $_GET['action'] ?? '';
     if ($action === 'config' && $_SERVER['REQUEST_METHOD'] === 'GET') reply(200,$service->settings());
     if (!in_array($action, ['create','check','resume'],true)) reply(404);

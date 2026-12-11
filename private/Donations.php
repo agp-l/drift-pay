@@ -7,19 +7,7 @@ use SimpleStore\Checkout\FioTransferMatcher;
 
 final class Donations
 {
-    public function __construct(private PDO $db, private array $config, private FioStatementClient $bank) {}
-
-    private function query(string $sql, array $params = []): PDOStatement
-    {
-        $statement = $this->db->prepare($sql);
-        $statement->execute($params);
-        return $statement;
-    }
-
-    private function find(string $ticket): ?array
-    {
-        return $this->query('SELECT * FROM mini_auto_donations WHERE ticket=?', [$ticket])->fetch() ?: null;
-    }
+    public function __construct(private FileStore $store, private array $config, private FioStatementClient $bank) {}
 
     public function configured(): bool
     {
@@ -30,10 +18,8 @@ final class Donations
 
     public function settings(): array
     {
-        // Also check that the SQL import was completed.
-        $this->query('SELECT ticket FROM mini_auto_donations LIMIT 0');
-        $installed = $this->query('SELECT id FROM mini_auto_bank_poll WHERE id=1')->fetchColumn();
-        return ['ready' => $this->configured() && (bool)$installed,
+        $this->store->transaction(static fn(array $state) => null);
+        return ['ready' => $this->configured(),
             'rate' => $this->config['rate'], 'options' => $this->config['minutes']];
     }
 
@@ -44,48 +30,63 @@ final class Donations
             throw new InvalidArgumentException();
         }
         $ticket = hash('sha256', $id);
-        $row = $this->find($ticket);
         $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Prague'));
-        if (!$row && $action === 'create') {
-            if (!$this->configured()) throw new RuntimeException();
-            $station = $input['station'] ?? null;
-            $minutes = $input['minutes'] ?? null;
-            if (!is_int($station) || $station < 1 || $station > 9999 ||
-                !in_array($minutes, $this->config['minutes'], true)) throw new InvalidArgumentException();
-            for ($attempt = 0; !$row && $attempt < 5; $attempt++) {
-                $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
-                $this->query('INSERT INTO mini_auto_donations
-                    (ticket,vs,station,minutes,amount,account_display,note,created_day)
-                    VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE ticket=ticket',
-                    [$ticket,$vs,$station,$minutes,$minutes*$this->config['rate'],
-                     $this->config['fio_account'],'DAR MINI AUTO '.$vs,$today->format('Y-m-d')]);
-                $row = $this->find($ticket);
-            }
-            if (!$row) throw new RuntimeException();
-        }
-        if (!$row) throw new OutOfBoundsException();
-
+        $day = $today->format('Y-m-d');
+        $since = $today->modify('-7 days')->format('Y-m-d');
+        $account = $this->config['fio_account'];
         $issue = '';
-        if ($row['movement'] === null) {
-            $since = $today->modify('-7 days')->format('Y-m-d');
-            if (!$this->configured() || $row['account_display'] !== $this->config['fio_account']) {
-                $issue = 'Automatické ověření není dostupné. Ukažte označení daru obsluze.';
-            } elseif ($row['created_day'] < $since) {
-                $issue = 'Starší dar dohledá obsluha podle označení níže.';
-            } elseif ($action === 'check') {
-                $this->query('UPDATE mini_auto_donations SET requested=1 WHERE ticket=?', [$ticket]);
-                $this->poll($since, $today->format('Y-m-d'));
-                if ($this->query('SELECT failed FROM mini_auto_bank_poll WHERE id=1')->fetchColumn()) {
-                    $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
-                }
-                $row = $this->find($ticket);
+        $from = $this->store->transaction(function (array &$state) use ($action,$input,$ticket,$day,$since,$account,&$issue) {
+            if (!isset($state['rows'][$ticket])) {
+                if ($action !== 'create') throw new OutOfBoundsException();
+                if (!$this->configured()) throw new RuntimeException();
+                $station = $input['station'] ?? null;
+                $minutes = $input['minutes'] ?? null;
+                if (!is_int($station) || $station < 1 || $station > 9999 ||
+                    !in_array($minutes, $this->config['minutes'], true)) throw new InvalidArgumentException();
+                $used = array_column($state['rows'], 'vs');
+                do {
+                    $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
+                } while (in_array($vs, $used, true));
+                $state['rows'][$ticket] = ['vs'=>$vs,'station'=>$station,'minutes'=>$minutes,
+                    'amount'=>$minutes*$this->config['rate'],'account_display'=>$account,
+                    'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
+                    'movement'=>null,'ends_at'=>null];
             }
-        }
-        if ($row['movement'] !== null && $row['ends_at'] === null) {
-            $this->query('UPDATE mini_auto_donations SET ends_at=UNIX_TIMESTAMP()+minutes*60
-                WHERE ticket=? AND ends_at IS NULL', [$ticket]);
-            $row = $this->find($ticket);
-        }
+            $row = &$state['rows'][$ticket];
+            if ($row['movement'] !== null) return null;
+            if (!$this->configured() || $row['account_display'] !== $account) {
+                $issue = 'Automatické ověření není dostupné. Ukažte označení daru obsluze.';
+                return null;
+            }
+            if ($row['created_day'] < $since) {
+                $issue = 'Starší dar dohledá obsluha podle označení níže.';
+                return null;
+            }
+            if ($action !== 'check') return null;
+            $row['requested'] = true;
+            if ($state['next_check'] > time()) return null;
+            $state['next_check'] = time()+60;
+            $oldest = $day;
+            foreach ($state['rows'] as $candidate) {
+                if ($candidate['requested'] && $candidate['movement'] === null &&
+                    $candidate['account_display'] === $account && $candidate['created_day'] >= $since) {
+                    $oldest = min($oldest, $candidate['created_day']);
+                }
+            }
+            return $oldest;
+        });
+        // The slow bank request is outside the lock. Other tablets can keep using the file.
+        if ($from !== null) $this->poll($from,$day);
+        $row = $this->store->transaction(function (array &$state) use ($ticket,$action,&$issue) {
+            $row = &$state['rows'][$ticket];
+            if ($row['movement'] !== null && $row['ends_at'] === null) {
+                $row['ends_at'] = time()+$row['minutes']*60;
+            }
+            if ($row['movement'] === null && $action === 'check' && !$issue && $state['failed']) {
+                $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
+            }
+            return $row;
+        });
         $amount = (int)$row['amount'];
         $payload = !$issue && !$row['requested'] && $row['movement'] === null
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
@@ -97,25 +98,24 @@ final class Donations
 
     private function poll(string $since, string $today): void
     {
-        // A single atomic reservation covers all tablets. The Fio client times out after 40 s.
-        $reserved = $this->query('UPDATE mini_auto_bank_poll SET next_check=UNIX_TIMESTAMP()+60
-            WHERE id=1 AND next_check<=UNIX_TIMESTAMP()');
-        if (!$reserved->rowCount()) return;
         $account = $this->config['fio_account'];
-        $oldest = $this->query('SELECT MIN(created_day) FROM mini_auto_donations
-            WHERE account_display=? AND requested=1 AND movement IS NULL AND created_day>=?', [$account,$since])->fetchColumn();
-        if (!$oldest) return;
         try {
-            $statement = $this->bank->fetch($this->config['fio_token'], $oldest, $today);
+            $statement = $this->bank->fetch($this->config['fio_token'], $since, $today);
             FioTransferMatcher::account($statement['info'], $account);
         } catch (RuntimeException $error) {
-            $this->query('UPDATE mini_auto_bank_poll SET failed=1 WHERE id=1');
+            $this->store->transaction(static function (array &$state) { $state['failed'] = true; });
             // These two Simple Store classes only expose redacted transport/account diagnostics.
             error_log('Mini auto / Fio: '.$error->getMessage());
             return;
         }
-        $this->db->beginTransaction();
-        try {
+        $this->store->transaction(function (array &$state) use ($statement,$account,$today,$since) {
+            $pending = [];
+            $used = [];
+            foreach ($state['rows'] as $ticket=>$row) {
+                if ($row['account_display'] !== $account) continue;
+                if ($row['movement'] !== null) $used[$row['movement']] = true;
+                elseif ($row['requested'] && $row['created_day'] >= $since) $pending[$row['vs']] = $ticket;
+            }
             foreach ($statement['transactions'] as $entry) {
                 if (!is_array($entry)) continue;
                 $movement = FioTransferMatcher::movement($entry);
@@ -128,16 +128,15 @@ final class Donations
                 if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}/', $date)) continue;
                 $date = substr($date,0,10);
                 if ($date > $today || $date < $since) continue;
-                $this->query('UPDATE IGNORE mini_auto_donations SET movement=?
-                    WHERE vs=? AND amount=? AND account_display=? AND requested=1
-                    AND movement IS NULL AND created_day BETWEEN ? AND ?',
-                    [$movement['id'],$movement['vs'],$movement['amount'],$account,$since,$date]);
+                $ticket = $pending[$movement['vs']] ?? null;
+                if ($ticket === null || isset($used[$movement['id']])) continue;
+                $row = $state['rows'][$ticket];
+                if ((int)$row['amount'] !== $movement['amount'] || $row['created_day'] > $date) continue;
+                $state['rows'][$ticket]['movement'] = $movement['id'];
+                $used[$movement['id']] = true;
+                unset($pending[$movement['vs']]);
             }
-            $this->query('UPDATE mini_auto_bank_poll SET failed=0 WHERE id=1');
-            $this->db->commit();
-        } catch (Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
-        }
+            $state['failed'] = false;
+        });
     }
 }
