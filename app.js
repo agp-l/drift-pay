@@ -10,14 +10,13 @@ const money=n=>new Intl.NumberFormat("cs-CZ").format(n)+" Kč";
 function save(){try{localStorage.setItem(key,JSON.stringify({ticket,receipt,minutes}));}catch{}}
 function button(action,label,style="primary"){return '<button class="'+style+'" data-action="'+action+'">'+label+'</button>';}
 const copy={
-  heading:"Vyberte délku odpočtu",
-  intro:"Jezdit můžete i zdarma. Pokud chcete sledovat čas, vyberte si délku odpočtu.",
+  heading:"Vyberte délku jízdy",
   donate:"Zaplatit QR kódem",
   reference:"Označení platby / variabilní symbol"
 };
 function select(info=""){
   clearTimeout(retry);clearInterval(clock);document.body.classList.remove("active");
-  panel.innerHTML='<h2>'+copy.heading+'</h2><p>'+copy.intro+'</p><div class="choices" role="group" aria-label="Délka odpočtu a částka">'+
+  panel.innerHTML='<h2>'+copy.heading+'</h2><p>1 minuta jízdy za '+money(config.rate)+'. Maximálně 15 minut.</p><div class="choices" role="group" aria-label="Délka jízdy a částka">'+
     config.options.map(m=>'<button class="choice" data-min="'+m+'" aria-pressed="'+(minutes===m)+'"><strong>'+money(m*config.rate)+'</strong><span>'+m+' min</span></button>').join("")+
     '</div><div class="summary"><span>Celkem k úhradě</span><b>'+money(minutes*config.rate)+'</b></div>'+
     (config.ready?button("create",copy.donate):'<p role="status">'+(info||'QR platba je momentálně nedostupná.')+'</p>'+button("load","Zkusit znovu","secondary"));
@@ -37,10 +36,10 @@ function show(message=""){
       panel.querySelector(".clock").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
       panel.querySelector("progress").value=seconds;
     };
-    panel.innerHTML='<h2>Jízda začala!</h2><p>Zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas" max="'+receipt.minutes*60+'"></progress>'+ref;
+    panel.innerHTML='<h2>Jízda začala!</h2><p>Zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas" max="'+(receipt.rideSeconds ?? receipt.minutes*60)+'"></progress>'+ref;
     clock=setInterval(tick,250);tick();
   }else if(!receipt.requested&&receipt.qr){
-    panel.innerHTML='<h2>QR platba · '+money(receipt.amount)+'</h2><p>Naskenujte QR kód v mobilním bankovnictví.</p><img class="qr" alt="QR kód pro bankovní převod">'+ref+button("check","Platbu jsem odeslal")+button("leave","Zpět na výběr","secondary");
+    panel.innerHTML='<h2>QR platba · '+money(receipt.amount)+'</h2><p>Naskenujte QR kód v mobilním bankovnictví. Čas jízdy se vypočítá z přijaté částky, nejvýše na 15 minut.</p><img class="qr" alt="QR kód pro bankovní převod">'+ref+button("check","Platbu jsem odeslal")+button("leave","Zpět na výběr","secondary");
     panel.querySelector(".qr").src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(receipt.qr);
   }else{
     panel.innerHTML='<h2>Ověření platby</h2><p role="status" id="status"></p>'+ref+button("check","Ověřit znovu")+button("leave","Zpět na výběr","secondary");
@@ -93,4 +92,4 @@ if(receipt && /^\d{10}$/.test(receipt.vs)){
   show("Obnovujeme stav platby…");run("resume");
 }
 else if(ticket){run("create");}
-else{select("Načítáme délky odpočtu…");run("load");}
+else{select("Načítáme délky jízdy…");run("load");}

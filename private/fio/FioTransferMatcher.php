@@ -37,6 +37,14 @@ final class FioTransferMatcher
 
     public static function movement(array $row): ?array
     {
+        $credit = self::credit($row);
+        if ($credit === null || $credit['halers'] % 100 !== 0) return null;
+        return ['id'=>$credit['id'], 'vs'=>$credit['vs'], 'amount'=>intdiv($credit['halers'],100)];
+    }
+
+    /** Positive CZK credit in integer halers for proportional ride times. */
+    public static function credit(array $row): ?array
+    {
         $id = self::value($row, 22);
         $vs = self::value($row, 5);
         $currency = self::value($row, 14);
@@ -47,11 +55,10 @@ final class FioTransferMatcher
             !preg_match('/^[0-9]{1,10}$/D', (string) $vs) ||
             $currency !== 'CZK' ||
             (!is_string($amount) && !is_int($amount) && !is_float($amount))) return null;
-        // Fio reports CZK as a decimal. Never round a fractional bank movement up to
-        // an integer order total, even when the fractional part is very small.
-        if (is_float($amount) && floor($amount) !== $amount) return null;
-        if (preg_match('/^([1-9][0-9]{0,6})(?:\.0+)?$/D', (string) $amount, $whole) !== 1) return null;
-        return ['id' => (string) $id, 'vs' => (string) $vs, 'amount' => (int) $whole[1]];
+        if (!preg_match('/^([0-9]{1,12})(?:\.([0-9]{1,2})0*)?$/D', (string)$amount, $parts)) return null;
+        $halers = (int)$parts[1]*100 + (int)str_pad($parts[2] ?? '', 2, '0');
+        if ($halers < 1) return null;
+        return ['id'=>(string)$id, 'vs'=>(string)$vs, 'halers'=>$halers];
     }
 
     public static function matchesOrder(array $order, array $movement, string $account): bool

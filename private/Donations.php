@@ -7,6 +7,8 @@ use SimpleStore\Checkout\FioTransferMatcher;
 
 final class Donations
 {
+    public const MAX_MINUTES = 15;
+
     public function __construct(private FileStore $store, private array $config, private FioStatementClient $bank) {}
 
     public function configured(): bool
@@ -80,7 +82,7 @@ final class Donations
         $row = $this->store->transaction(function (array &$state) use ($ticket,$action,&$issue) {
             $row = &$state['rows'][$ticket];
             if ($row['movement'] !== null && $row['ends_at'] === null) {
-                $row['ends_at'] = time()+$row['minutes']*60;
+                $row['ends_at'] = time()+($row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
             }
             if ($row['movement'] === null && $action === 'check' && !$issue && $state['failed']) {
                 $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
@@ -92,6 +94,8 @@ final class Donations
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
             : null;
         return ['vs'=>$row['vs'], 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
+            'rideSeconds'=>$row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
+            'paidHalers'=>$row['paid_halers'] ?? null,
             'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'payload'=>$payload,
             'end'=>$row['ends_at'] === null ? null : ((int)$row['ends_at'])*1000, 'now'=>time()*1000];
     }
@@ -118,7 +122,7 @@ final class Donations
             }
             foreach ($statement['transactions'] as $entry) {
                 if (!is_array($entry)) continue;
-                $movement = FioTransferMatcher::movement($entry);
+                $movement = FioTransferMatcher::credit($entry);
                 if (!$movement) continue;
                 $date = $entry['column0']['value'] ?? null;
                 if (is_int($date)) {
@@ -131,7 +135,15 @@ final class Donations
                 $ticket = $pending[$movement['vs']] ?? null;
                 if ($ticket === null || isset($used[$movement['id']])) continue;
                 $row = $state['rows'][$ticket];
-                if ((int)$row['amount'] !== $movement['amount'] || $row['created_day'] > $date) continue;
+                if ($row['created_day'] > $date) continue;
+                // The original quote fixes the tariff, including tickets created before this change.
+                $quotedHalers = (int)$row['amount']*100;
+                $rate = intdiv($quotedHalers, (int)$row['minutes']);
+                $paid = $movement['halers'];
+                $billable = min($paid, self::MAX_MINUTES*$rate);
+                $seconds = max(1, intdiv($billable*60, $rate));
+                $state['rows'][$ticket]['ride_seconds'] = min(self::MAX_MINUTES*60, $seconds);
+                $state['rows'][$ticket]['paid_halers'] = $paid;
                 $state['rows'][$ticket]['movement'] = $movement['id'];
                 $used[$movement['id']] = true;
                 unset($pending[$movement['vs']]);

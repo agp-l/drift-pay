@@ -26,7 +26,7 @@ try {
     $config = require $path;
     if (!is_int($config['rate']) || $config['rate'] < 1 || !is_array($config['minutes']) || !$config['minutes']) reply(503);
     foreach ($config['minutes'] as $m) {
-        if (!is_int($m) || $m < 1 || $m*$config['rate'] > 9999999) reply(503);
+        if (!is_int($m) || $m < 1 || $m > Donations::MAX_MINUTES || $m*$config['rate'] > 9999999) reply(503);
     }
     $store = new FileStore($config['data_dir'] ?? __DIR__.'/private/data');
     $service = new Donations($store, $config, new FioStatementClient());
