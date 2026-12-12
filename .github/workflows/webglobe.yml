@@ -1,0 +1,23 @@
+name: Nasazení na Webglobe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: webglobe-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nahrát Mini auto a ověřit nasazenou verzi
+        env:
+          FTP_HOST: ${{ secrets.WEBGLOBE_FTP_HOST || vars.WEBGLOBE_FTP_HOST }}
+          FTP_USER: ${{ secrets.WEBGLOBE_FTP_USER || vars.WEBGLOBE_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.WEBGLOBE_FTP_PASSWORD }}
+          FTP_DIR: ${{ vars.WEBGLOBE_FTP_DIR || secrets.WEBGLOBE_FTP_DIR }}
+        run: python3 .github/scripts/deploy.py
