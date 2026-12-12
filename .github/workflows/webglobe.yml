@@ -19,5 +19,6 @@ jobs:
           FTP_HOST: ${{ secrets.WEBGLOBE_FTP_HOST || vars.WEBGLOBE_FTP_HOST }}
           FTP_USER: ${{ secrets.WEBGLOBE_FTP_USER || vars.WEBGLOBE_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.WEBGLOBE_FTP_PASSWORD }}
+          FTP_SECURITY: ${{ vars.WEBGLOBE_FTP_SECURITY || 'ftp' }}
           FTP_DIR: ${{ vars.WEBGLOBE_FTP_DIR || secrets.WEBGLOBE_FTP_DIR }}
         run: python3 .github/scripts/deploy.py

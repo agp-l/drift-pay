@@ -64,7 +64,12 @@ def main():
     files = [p for p in tracked if p in ROOT_FILES or p.startswith("fonts/") or
              (p.startswith("private/") and not p.startswith("private/data/") and
               p != "private/config.php" and (p.endswith(".php") or p == "private/.htaccess"))]
-    with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=35) as ftp:
+    protocol = os.environ.get("FTP_SECURITY", "ftps").lower()
+    if protocol not in {"ftp", "ftps"}:
+        raise ValueError("WEBGLOBE_FTP_SECURITY musí být ftp nebo ftps.")
+    client = (ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=35)
+              if protocol == "ftps" else ftplib.FTP(timeout=35))
+    with client as ftp:
         ftp.connect(host)
         try:
             ftp.login(user, password)
@@ -79,7 +84,8 @@ def main():
             if names.returncode == 0:
                 print("FTPS certificate SAN:", names.stdout.decode("ascii", "replace").strip(), flush=True)
             raise
-        ftp.prot_p()
+        if protocol == "ftps":
+            ftp.prot_p()
         target = web_directory(ftp)
         for directory in sorted({str(Path(p).parent) for p in files} - {"."}):
             try:
