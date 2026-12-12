@@ -24,6 +24,9 @@ function select(info=""){
 function reference(){
   return '<div class="reference"><small>'+copy.reference+'</small><strong>'+receipt.vs+'</strong></div>';
 }
+function displayTime(seconds){
+  return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
 function show(message=""){
   clearTimeout(retry);clearInterval(clock);document.body.classList.add("active");
   const ref=reference();const end=receipt.end;
@@ -33,11 +36,15 @@ function show(message=""){
       if(!seconds){
         clearInterval(clock);panel.innerHTML='<h2>Čas vypršel.</h2><p>Ukončete jízdu a vraťte ovladač.</p>'+ref+button("reset","Zpět na začátek");return;
       }
-      panel.querySelector(".clock").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+      panel.querySelector(".clock").textContent=displayTime(seconds);
       panel.querySelector("progress").value=seconds;
     };
     panel.innerHTML='<h2>Jízda začala!</h2><p>Zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas" max="'+(receipt.rideSeconds ?? receipt.minutes*60)+'"></progress>'+ref;
     clock=setInterval(tick,250);tick();
+  }else if(receipt.readyToStart){
+    panel.innerHTML='<small>Platba potvrzena</small><h2>Máte v ruce ovladač?</h2><p>Čas jízdy: <strong>'+displayTime(receipt.rideSeconds)+'</strong>. Až budete připraveni, spusťte jízdu.</p>'+
+      button("start","Spustit jízdu")+'<p role="status"></p>'+ref;
+    panel.querySelector('[role="status"]').textContent=message;
   }else if(!receipt.requested&&receipt.qr){
     panel.innerHTML='<h2>QR platba · '+money(receipt.amount)+'</h2><p>Naskenujte QR kód v mobilním bankovnictví. Čas jízdy se vypočítá z přijaté částky, nejvýše na 15 minut.</p><img class="qr" alt="QR kód pro bankovní převod">'+ref+button("check","Platbu jsem odeslal")+button("leave","Zpět na výběr","secondary");
     panel.querySelector(".qr").src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(receipt.qr);
@@ -67,7 +74,8 @@ async function run(action){
     else panel.querySelectorAll("button").forEach(b=>b.disabled=true);
     receipt=await request(action);offset=receipt.now-Date.now();save();show();
   }catch{
-    if(receipt){show("Spojení se nezdařilo. Variabilní symbol zůstává stejný. Kontrolu můžete opakovat.");}
+    if(action==="start" && receipt){show("Spojení se přerušilo. Stiskněte tlačítko znovu pro ověření startu.");}
+    else if(receipt){show("Spojení se nezdařilo. Variabilní symbol zůstává stejný. Kontrolu můžete opakovat.");}
     else if(action==="load"){config.ready=false;select();}
     else{
       panel.innerHTML='<h2>Spojení se nezdařilo</h2><p>Po obnovení spojení se vrátíme ke stejné platbě.</p>'+button("recover","Zkusit znovu")+button("reset","Zpět na výběr","secondary");

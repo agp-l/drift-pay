@@ -81,7 +81,8 @@ final class Donations
         if ($from !== null) $this->poll($from,$day);
         $row = $this->store->transaction(function (array &$state) use ($ticket,$action,&$issue) {
             $row = &$state['rows'][$ticket];
-            if ($row['movement'] !== null && $row['ends_at'] === null) {
+            if ($action === 'start' && $row['movement'] === null) throw new InvalidArgumentException();
+            if ($action === 'start' && $row['ends_at'] === null) {
                 $row['ends_at'] = time()+($row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
             }
             if ($row['movement'] === null && $action === 'check' && !$issue && $state['failed']) {
@@ -96,6 +97,7 @@ final class Donations
         return ['vs'=>$row['vs'], 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
             'rideSeconds'=>$row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
             'paidHalers'=>$row['paid_halers'] ?? null,
+            'readyToStart'=>$row['movement'] !== null && $row['ends_at'] === null,
             'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'payload'=>$payload,
             'end'=>$row['ends_at'] === null ? null : ((int)$row['ends_at'])*1000, 'now'=>time()*1000];
     }
