@@ -20,9 +20,31 @@ final class Donations
 
     public function settings(): array
     {
-        $this->store->transaction(static fn(array $state) => null);
+        $this->store->transaction(function () {
+            if (empty($this->config['cash_pin'])) $this->store->operatorPin();
+        });
         return ['ready' => $this->configured(),
             'rate' => $this->config['rate'], 'options' => $this->config['minutes']];
+    }
+
+    private function authorizeCash($pin): void
+    {
+        $allowed = $this->store->transaction(function (array &$state) use ($pin) {
+            $now = time();
+            $attempts = $state['cash_attempts'] ?? ['since'=>0,'count'=>0];
+            if ($now - $attempts['since'] >= 300) $attempts = ['since'=>$now,'count'=>0];
+            if ($attempts['count'] >= 5) return false;
+            $expected = (string)($this->config['cash_pin'] ?? '');
+            if ($expected === '') $expected = $this->store->operatorPin();
+            if (is_string($pin) && hash_equals($expected, $pin)) {
+                unset($state['cash_attempts']);
+                return true;
+            }
+            $attempts['count']++;
+            $state['cash_attempts'] = $attempts;
+            return false;
+        });
+        if (!$allowed) throw new DomainException();
     }
 
     public function handle(string $action, array $input): array
@@ -31,6 +53,7 @@ final class Donations
         if (!is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $id)) {
             throw new InvalidArgumentException();
         }
+        if ($action === 'cash') $this->authorizeCash($input['pin'] ?? null);
         $ticket = hash('sha256', $id);
         $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Prague'));
         $day = $today->format('Y-m-d');
@@ -39,8 +62,8 @@ final class Donations
         $issue = '';
         $from = $this->store->transaction(function (array &$state) use ($action,$input,$ticket,$day,$since,$account,&$issue) {
             if (!isset($state['rows'][$ticket])) {
-                if ($action !== 'create') throw new OutOfBoundsException();
-                if (!$this->configured()) throw new RuntimeException();
+                if (!in_array($action, ['create','cash'], true)) throw new OutOfBoundsException();
+                if ($action !== 'cash' && !$this->configured()) throw new RuntimeException();
                 $station = $input['station'] ?? null;
                 $minutes = $input['minutes'] ?? null;
                 if (!is_int($station) || $station < 1 || $station > 9999 ||
@@ -53,8 +76,15 @@ final class Donations
                     'amount'=>$minutes*$this->config['rate'],'account_display'=>$account,
                     'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
                     'movement'=>null,'ends_at'=>null];
+                if ($action === 'cash') {
+                    $state['rows'][$ticket]['method'] = 'cash';
+                    $state['rows'][$ticket]['movement'] = 'cash:'.$vs;
+                    $state['rows'][$ticket]['paid_halers'] = $minutes*$this->config['rate']*100;
+                }
             }
             $row = &$state['rows'][$ticket];
+            if (isset($input['vs']) && $input['vs'] !== $row['vs']) throw new OutOfBoundsException();
+            if ($action === 'cash' && ($row['method'] ?? '') !== 'cash') throw new InvalidArgumentException();
             if ($row['movement'] !== null) return null;
             if (!$this->configured() || $row['account_display'] !== $account) {
                 $issue = 'Automatické ověření není dostupné. Ukažte obsluze variabilní symbol.';
@@ -79,11 +109,19 @@ final class Donations
         });
         // The slow bank request is outside the lock. Other tablets can keep using the file.
         if ($from !== null) $this->poll($from,$day);
-        $row = $this->store->transaction(function (array &$state) use ($ticket,$action,&$issue) {
+        $row = $this->store->transaction(function (array &$state) use ($ticket,$action,$input,&$issue) {
             $row = &$state['rows'][$ticket];
             if ($action === 'start' && $row['movement'] === null) throw new InvalidArgumentException();
-            if ($action === 'start' && $row['ends_at'] === null) {
-                $row['ends_at'] = time()+($row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
+            $revision = $row['revision'] ?? 0;
+            $current = ($input['revision'] ?? 0) === $revision;
+            if ($action === 'pause' && $current && $row['ends_at'] !== null && $row['ends_at'] > time()) {
+                $row['remaining_seconds'] = max(1,$row['ends_at']-time());
+                $row['ends_at'] = null;
+                $row['revision'] = $revision+1;
+            }
+            if ($action === 'start' && $current && $row['ends_at'] === null) {
+                $row['revision'] = $revision+1;
+                $row['ends_at'] = time()+($row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
             }
             if ($row['movement'] === null && $action === 'check' && !$issue && $state['failed']) {
                 $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
@@ -95,7 +133,8 @@ final class Donations
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
             : null;
         return ['vs'=>$row['vs'], 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
-            'rideSeconds'=>$row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
+            'revision'=>$row['revision'] ?? 0,
+            'rideSeconds'=>$row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
             'paidHalers'=>$row['paid_halers'] ?? null,
             'readyToStart'=>$row['movement'] !== null && $row['ends_at'] === null,
             'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'payload'=>$payload,

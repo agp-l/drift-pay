@@ -10,3 +10,5 @@
 
 h1,h2,.summary b{font-family:var(--display)}h1{letter-spacing:-.045em}small,.station b{color:var(--green-dark)}
 .reference{display:grid;gap:3px;border-block:1px dashed var(--line);margin:8px 0 14px;padding:8px 0;overflow-wrap:anywhere}.reference strong{font:600 22px var(--mono);letter-spacing:.07em}.reference small{font-size:12px;letter-spacing:.02em}.reference span{font:13px var(--mono)}.qr{width:min(190px,65%)}
+
+#model-name{font:inherit;letter-spacing:inherit;background:transparent;border:0;padding:0;text-align:left;min-height:0}.stage .scale{font-size:clamp(11px,2.4vw,14px)}.cash-pin{display:block;width:100%;margin:4px 0 12px;padding:10px;font:inherit}.credit-link{width:100%;font:inherit;margin:5px 0}

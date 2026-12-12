@@ -7,6 +7,25 @@ final class FileStore
     private const PREFIX = "<?php exit; ?>\n";
     public function __construct(private string $dir) {}
 
+    /** Called under the store lock. The owner can read this PHP file through FTP. */
+    public function operatorPin(): string
+    {
+        $path = $this->dir.'/cash-pin.php';
+        if (!is_file($path)) {
+            $pin = (string)random_int(10000000, 99999999);
+            $tmp = $this->dir.'/pin-'.bin2hex(random_bytes(12)).'.php';
+            $data = "<?php return '".$pin."';\n";
+            try {
+                if (file_put_contents($tmp, $data) !== strlen($data) || !rename($tmp, $path)) {
+                    throw new RuntimeException('PIN nelze uložit.');
+                }
+            } finally {
+                if (is_file($tmp)) unlink($tmp);
+            }
+        }
+        return require $path;
+    }
+
     public function transaction(callable $work)
     {
         if (!is_dir($this->dir) && !@mkdir($this->dir, 0700, true) && !is_dir($this->dir)) {

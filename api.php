@@ -32,12 +32,13 @@ try {
     $service = new Donations($store, $config, new FioStatementClient());
     $action = $_GET['action'] ?? '';
     if ($action === 'config' && $_SERVER['REQUEST_METHOD'] === 'GET') reply(200,$service->settings());
-    if (!in_array($action, ['create','check','resume','start'],true)) reply(404);
+    if (!in_array($action, ['create','check','resume','start','cash','pause'],true)) reply(404);
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405);
     if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') reply(415);
     $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);
     if (!is_array($input)) reply(400);
     reply(200,$service->handle($action,$input));
 } catch (InvalidArgumentException $e) { reply(400); }
+catch (DomainException $e) { reply(403); }
 catch (OutOfBoundsException $e) { reply(404); }
 catch (Throwable $e) { reply(503); }
