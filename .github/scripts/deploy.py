@@ -66,7 +66,19 @@ def main():
               p != "private/config.php" and (p.endswith(".php") or p == "private/.htaccess"))]
     with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=35) as ftp:
         ftp.connect(host)
-        ftp.login(user, password)
+        try:
+            ftp.login(user, password)
+        except ssl.SSLCertVerificationError:
+            # Inspect the public certificate on a fresh handshake, without sending credentials.
+            probe = subprocess.run(
+                ["openssl", "s_client", "-starttls", "ftp", "-connect", host + ":21",
+                 "-servername", host], input=b"", capture_output=True, timeout=15)
+            names = subprocess.run(
+                ["openssl", "x509", "-noout", "-ext", "subjectAltName"],
+                input=probe.stdout, capture_output=True)
+            if names.returncode == 0:
+                print("FTPS certificate SAN:", names.stdout.decode("ascii", "replace").strip(), flush=True)
+            raise
         ftp.prot_p()
         target = web_directory(ftp)
         for directory in sorted({str(Path(p).parent) for p in files} - {"."}):
