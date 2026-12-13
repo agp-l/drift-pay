@@ -617,6 +617,6 @@ small {
 }
 
 .ride-price {
-  color: #187c35;
+  color: var(--green);
   white-space: nowrap;
 }
