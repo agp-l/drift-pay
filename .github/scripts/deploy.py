@@ -37,7 +37,8 @@ def web_directory(ftp):
             ftp.retrbinary("RETR index.html", page.write)
         except ftplib.error_perm:
             continue
-        if b"Mini auto" not in page.getvalue():
+        html = page.getvalue()
+        if not (b'id="model-name"' in html and b'id="panel"' in html):
             continue
         marker = "deployment-check-" + secrets.token_hex(12) + ".txt"
         proof = secrets.token_hex(24).encode()
