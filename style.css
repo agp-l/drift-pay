@@ -40,6 +40,10 @@
   box-sizing: border-box;
 }
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   color: var(--ink);
   background: #fafbf8;
@@ -83,7 +87,7 @@ nav {
   font: 14px var(--mono);
 }
 main {
-  padding: 36px 0 24px;
+  padding: 24px 0;
 }
 .intro {
   position: relative;
@@ -328,16 +332,10 @@ progress {
 .active .intro {
   display: none;
 }
-.active main {
-  padding-top: 32px;
-}
 .panel h2:focus {
   outline: none;
 }
 @media (min-width: 850px) and (min-height: 740px) {
-  main {
-    padding-top: 5vh;
-  }
   .intro {
     margin-bottom: 32px;
   }
@@ -364,7 +362,7 @@ progress {
     gap: 10px;
   }
   main {
-    padding: 14px 0 12px;
+    padding: 12px 0;
   }
   .intro {
     margin-bottom: 12px;
@@ -435,9 +433,6 @@ progress {
   .active .stage {
     height: 85px;
   }
-  .active main {
-    padding-top: 12px;
-  }
   footer {
     padding: 8px 0;
     font-size: 12px;
@@ -451,8 +446,7 @@ progress {
   nav {
     height: 44px;
   }
-  main,
-  .active main {
+  main {
     padding: 8px 0;
   }
   .intro {
