@@ -62,7 +62,7 @@ def main():
         raise RuntimeError("Chybí nastavení WEBGLOBE_FTP_HOST, WEBGLOBE_FTP_USER nebo WEBGLOBE_FTP_PASSWORD v GitHub Actions.")
     revision = os.environ["GITHUB_SHA"].encode()
     tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-    files = [p for p in tracked if p in ROOT_FILES or p.startswith(("fonts/", "icons/")) or (p.startswith("js/") and p.endswith(".js")) or
+    files = [p for p in tracked if p in ROOT_FILES or p.startswith(("fonts/", "terminal-icons/")) or (p.startswith("js/") and p.endswith(".js")) or
              (p.startswith("private/") and not p.startswith("private/data/") and
               p != "private/config.php" and (p.endswith(".php") or p == "private/.htaccess"))]
     protocol = os.environ.get("FTP_SECURITY", "ftps").lower()

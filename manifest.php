@@ -18,7 +18,7 @@ echo json_encode([
     'background_color' => '#fafbf8',
     'theme_color' => '#2fd35a',
     'icons' => [
-        ['src'=>'icons/terminal-192.png', 'sizes'=>'192x192', 'type'=>'image/png', 'purpose'=>'any maskable'],
-        ['src'=>'icons/terminal-512.png', 'sizes'=>'512x512', 'type'=>'image/png', 'purpose'=>'any maskable'],
+        ['src'=>'terminal-icons/terminal-192.png', 'sizes'=>'192x192', 'type'=>'image/png', 'purpose'=>'any maskable'],
+        ['src'=>'terminal-icons/terminal-512.png', 'sizes'=>'512x512', 'type'=>'image/png', 'purpose'=>'any maskable'],
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
