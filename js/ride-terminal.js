@@ -38,7 +38,7 @@ export class RideTerminal {
   }
   stopTimers() {
     clearTimeout(this.retry);
-    clearInterval(this.clock);
+    clearTimeout(this.clock);
   }
   show(message = "") {
     this.stopTimers();
@@ -54,7 +54,7 @@ export class RideTerminal {
       this.showQuote();
     } else {
       this.panel.innerHTML =
-        '<h2>Ověření platby</h2><p role="status"></p>' +
+        '<small>' + this.carLabel() + '</small><h2>Ověření platby</h2><p role="status"></p>' +
         ref +
         button("check", "Ověřit znovu") +
         button("leave", "Nová platba", "secondary");
@@ -67,28 +67,16 @@ export class RideTerminal {
   }
   showCountdown(ref) {
     this.panel.innerHTML =
-      "<h2>Jízda začala!</h2><p>" +
-      this.carLabel() +
-      ' · zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas"></progress>' +
-      button("confirm-finish", "Ukončit jízdu", "secondary") +
-      ref;
-    const progress = this.panel.querySelector("progress");
-    progress.max = this.receipt.rideSeconds;
-    const tick = () => {
-      const seconds = Math.max(0, Math.ceil((this.receipt.end - Date.now() - this.offset) / 1000));
-      if (seconds === 0) {
-        clearInterval(this.clock);
-        this.panel.innerHTML =
-          "<h2>Čas vypršel.</h2><p>Ukončete jízdu a vraťte ovladač.</p>" +
-          button("new", "Další jízda") +
-          ref;
-        return;
-      }
-      this.panel.querySelector(".clock").textContent = time(seconds);
-      progress.value = seconds;
+      '<details class="ride-controls"><summary>' + this.carLabel() + ' · správa jízdy</summary>' +
+      button("confirm-finish", "Ukončit jízdu dříve", "secondary") + ref + '</details>';
+    const expire = () => {
+      this.panel.innerHTML = "<h2>" + this.carLabel() + " · čas vypršel</h2><p>Vraťte prosím ovladač.</p>" +
+        button("new", "Připravit další jízdu") + ref;
+      this.board.update();
     };
-    this.clock = setInterval(tick, 250);
-    tick();
+    const remaining = this.receipt.end - Date.now() - this.offset;
+    if (remaining <= 0) expire();
+    else this.clock = setTimeout(expire, remaining);
   }
 
   showStart(ref) {
@@ -104,26 +92,13 @@ export class RideTerminal {
   }
 
   showQuote() {
-    const choices = [1, 2]
-      .map(
-        (n) =>
-          '<button class="choice" data-action="cars" data-count="' +
-          n +
-          '" aria-pressed="' +
-          (this.receipt.cars === n) +
-          '">' +
-          (n === 1 ? this.board.label(this) : "Obě auta") +
-          "</button>",
-      )
-      .join("");
+    const joint = this.receipt.cars === 2;
     this.panel.innerHTML =
-      "<h2>" +
-      this.receipt.minutes +
-      ' minut jízdy · <span class="ride-price">' +
-      this.price() +
-      '</span></h2><div class="choices" role="group" aria-label="Počet aut">' +
-      choices +
-      '</div><img class="qr" alt="QR kód pro platbu za jízdu">' +
+      "<small>" + (joint ? "Společná platba · obě auta" : "Platba · " + this.carLabel()) + "</small><h2>" +
+      this.receipt.minutes + ' minut jízdy · <span class="ride-price">' + this.price() + '</span></h2>' +
+      '<button class="payment-switch" data-action="cars" data-count="' + (joint ? 1 : 2) + '">' +
+      (joint ? "Zpět na platbu za jedno auto" : "Zaplatit obě auta společně") + '</button>' +
+      '<img class="qr" alt="QR kód pro platbu za jízdu">' +
       button("check", "Platbu jsem odeslal") +
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>' +
       this.price() +
@@ -238,7 +213,7 @@ export class RideTerminal {
     if (action === "confirm-finish") {
       this.stopTimers();
       this.panel.innerHTML =
-        "<h2>Ukončit jízdu dříve?</h2><p>Zbývající čas propadne a terminál připraví novou platbu.</p>" +
+        "<h2>Ukončit jízdu dříve? · " + this.carLabel() + "</h2><p>Zbývající čas propadne a terminál připraví novou platbu.</p>" +
         button("finish", "Ano, ukončit jízdu") +
         button("back", "Pokračovat v jízdě", "secondary");
       return;

@@ -47,4 +47,4 @@ V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpra
 
 ## Dva zákazníci na jednom terminálu
 
-Obě karty aut v jedné otevřené aplikaci zobrazují stav platby nebo zbývající čas. Klepnutím na kartu zákazník otevře její QR kód. Každé auto má vlastní variabilní symbol, ruční start i konec jízdy. Přepnutí karty odpočet ani ověřování druhé platby nepřeruší. Pokud jsou obě auta volná, volba **Obě auta** vystaví společnou platbu se společným startem. Skrytá obsluha pracuje právě se zobrazenou platbou. Rozpracované jízdy se na daném prohlížeči a stanovišti obnoví po načtení.
+Terminál automaticky nabídne platbu za jedno volné auto. Když jsou volná obě, odkaz **Zaplatit obě auta společně** připraví společný QR kód. Po spuštění samostatné jízdy se nad platbou pro druhé auto trvale zobrazuje velký čas. Při dvou samostatných jízdách jsou oba časy vedle sebe. Obsluha může po rozbalení správy konkrétní jízdy ukončit její odpočet dříve.

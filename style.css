@@ -599,20 +599,22 @@ small {
   white-space: nowrap;
 }
 
-.car-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.car-tabs button {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 6px 8px;
-  font: 700 16px var(--display);
-}
-.car-tabs button[aria-pressed="true"] { border-color: var(--green-dark); background: #edf7ef; }
-.car-tabs span { display: block; font: 600 12px var(--mono); }
+
 .ride-view:not([hidden]) { display: flex; flex-direction: column; }
-.choice:disabled { opacity: .48; cursor: default; }
+.panel:has(.ride-view:not([hidden]) ~ .ride-view:not([hidden])) { gap: 16px; }
+.payment-switch { align-self: flex-start; background: none; border: 0; color: #236137; padding: 5px 0; text-decoration: underline; }
+.ride-controls summary { cursor: pointer; padding: 8px 0; }
+#race-clocks:not([hidden]) {
+  position: sticky; top: 0; z-index: 4; display: flex; gap: 8px;
+  padding: 6px 0; margin-bottom: 8px; background: #fafbf8;
+}
+#race-clocks > div:not([hidden]) {
+  flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0 8px; padding: 8px 14px; border-radius: 12px; background: #173c26; color: white;
+}
+#race-clocks span { font-weight: 600; }
+#race-clocks strong { color: #92f5a8; font: 700 clamp(30px, 7vw, 64px)/1.1 var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 680px) {
+  .active .vehicle .stage { display: none; }
+  .active .vehicle figcaption { padding-block: 4px; }
+}
