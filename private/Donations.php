@@ -21,14 +21,31 @@ final class Donations
 
     public function settings(): array
     {
-        $this->store->transaction(function () {
+        $price = $this->store->transaction(function (array $state) {
             if (empty($this->config['cash_pin'])) $this->store->operatorPin();
+            return $this->unitPrice($state);
         });
         return ['ready' => $this->configured(),
-            'rate' => $this->config['rate'], 'options' => [self::OFFER_MINUTES]];
+            'price' => $price, 'rate' => $price / self::OFFER_MINUTES, 'options' => [self::OFFER_MINUTES]];
     }
 
-    private function authorizeCash($pin): void
+    private function unitPrice(array $state): int
+    {
+        return $state['unit_price'] ?? $this->config['rate'] * self::OFFER_MINUTES;
+    }
+
+    public function setPrice(array $input): array
+    {
+        $this->authorizeOperator($input['pin'] ?? null);
+        $price = $input['price'] ?? null;
+        if (!is_int($price) || $price < 1 || $price > 4999999) throw new InvalidArgumentException();
+        $this->store->transaction(static function (array &$state) use ($price) {
+            $state['unit_price'] = $price;
+        });
+        return ['price' => $price];
+    }
+
+    private function authorizeOperator($pin): void
     {
         $allowed = $this->store->transaction(function (array &$state) use ($pin) {
             $now = time();
@@ -54,7 +71,7 @@ final class Donations
         if (!is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $id)) {
             throw new InvalidArgumentException();
         }
-        if ($action === 'cash') $this->authorizeCash($input['pin'] ?? null);
+        if ($action === 'cash') $this->authorizeOperator($input['pin'] ?? null);
         $ticket = hash('sha256', $id);
         $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Prague'));
         $day = $today->format('Y-m-d');
@@ -67,13 +84,15 @@ final class Donations
                 if ($action !== 'cash' && !$this->configured()) throw new RuntimeException();
                 $station = $input['station'] ?? null;
                 $minutes = self::OFFER_MINUTES;
+                $cars = $input['cars'] ?? 1;
+                if (!in_array($cars, [1, 2], true)) throw new InvalidArgumentException();
                 if (!is_int($station) || $station < 1 || $station > 9999) throw new InvalidArgumentException();
                 $used = array_column($state['rows'], 'vs');
                 do {
                     $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
                 } while (in_array($vs, $used, true));
                 $state['rows'][$ticket] = ['vs'=>$vs,'station'=>$station,'minutes'=>$minutes,
-                    'amount'=>$minutes*$this->config['rate'],'account_display'=>$account,
+                    'cars'=>$cars,'amount'=>$this->unitPrice($state)*$cars,'account_display'=>$account,
                     'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
                     'movement'=>null,'ends_at'=>null];
             }
@@ -112,6 +131,10 @@ final class Donations
         $row = $this->store->transaction(function (array &$state) use ($ticket,$action,$input,&$issue) {
             $row = &$state['rows'][$ticket];
             if ($action === 'start' && $row['movement'] === null) throw new InvalidArgumentException();
+            if ($action === 'finish') {
+                if ($row['ends_at'] === null) throw new InvalidArgumentException();
+                $row['ends_at'] = min($row['ends_at'], time());
+            }
             $revision = $row['revision'] ?? 0;
             $current = ($input['revision'] ?? 0) === $revision;
             if ($action === 'start' && $current && $row['ends_at'] === null) {
@@ -127,7 +150,7 @@ final class Donations
         $payload = !$issue && !$row['requested'] && $row['movement'] === null
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
             : null;
-        return ['vs'=>$row['vs'], 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
+        return ['vs'=>$row['vs'], 'account'=>$row['account_display'], 'cars'=>$row['cars'] ?? 1, 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
             'revision'=>$row['revision'] ?? 0,
             'rideSeconds'=>$row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
             'paidHalers'=>$row['paid_halers'] ?? null,

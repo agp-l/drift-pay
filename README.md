@@ -32,3 +32,9 @@ Na obrazovce s QR platbou klepněte na **Turbo Racing C66**, zadejte PIN obsluhy
 ## Archiv
 
 Původní zdrojové soubory včetně osobních odkazů a ukládání kreditu jsou v `archiv/verze-s-kreditem/`. Automatické nasazení tuto složku vynechává. Současný terminál drží na tabletu pouze identifikátor právě obsluhované platby. Starší osobní odkaz umožní dokončit již zaplacenou jízdu. Nové osobní odkazy se nevydávají. Po spuštění běží čas souvisle až do konce.
+
+## Závod jednoho nebo dvou aut
+
+Volba **2 auta** vystaví společný QR kód za dvojnásobnou cenu. Obě auta mají jeden společný start a odpočet na platebním tabletu. Čas se vypočítá z poměru přijaté a vystavené částky s maximem 15 minut. Rozbalením **Údaje pro ruční převod** zákazník zobrazí účet, částku a VS. Během odpočtu lze potvrdit **Ukončit jízdu** a připravit stanoviště pro dalšího zákazníka.
+
+Pro změnu ceny na obrazovce QR klepněte na **Turbo Racing C66 → Nastavení ceny**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.

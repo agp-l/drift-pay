@@ -11,6 +11,7 @@ const oldKey = "mini-auto-dar-" + station;
 const validTicket = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 let ticket, receipt, retry, clock, offset = 0, busy = false;
 let legacy = false;
+let cars = 1;
 const linked = new URLSearchParams(url.hash.slice(1)).get("k");
 if (validTicket.test(linked) && /^\d{10}$/.test(url.searchParams.get("vs"))) {
   ticket = linked;
@@ -44,6 +45,9 @@ function button(action, label, style = "primary") {
 function time(seconds) {
   return [Math.floor(seconds/60), seconds%60].map(n => String(n).padStart(2,"0")).join(":");
 }
+function carLabel() {
+  return receipt.cars === 2 ? "2 auta" : "1 auto";
+}
 function price() {
   return new Intl.NumberFormat("cs-CZ").format(receipt.amount) + " Kč";
 }
@@ -56,7 +60,7 @@ function show(message = "") {
   const ref = '<div class="reference"><small>Variabilní symbol</small><strong>'+receipt.vs+'</strong></div>';
   document.body.classList.toggle("active", Boolean(receipt.end || receipt.readyToStart || receipt.requested));
   if (receipt.end) {
-    panel.innerHTML = '<h2>Jízda začala!</h2><p>Zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas"></progress>'+ref;
+    panel.innerHTML = '<h2>Jízda začala!</h2><p>'+carLabel()+' · zbývající čas</p><div class="clock" role="timer"></div><progress aria-label="Zbývající čas"></progress>'+button("confirm-finish","Ukončit jízdu","secondary")+ref;
     const progress = panel.querySelector("progress");
     progress.max = receipt.rideSeconds;
     function tick() {
@@ -72,9 +76,12 @@ function show(message = "") {
     clock = setInterval(tick, 250);
     tick();
   } else if (receipt.readyToStart) {
-    panel.innerHTML = '<small>Platba potvrzena</small><h2>Máte v ruce ovladač?</h2><p>Máte '+time(receipt.rideSeconds)+' na jízdu. Odpočet spustíte tlačítkem.</p>'+button("start","Spustit jízdu")+ref+'<p role="status"></p>';
+    panel.innerHTML = '<small>Platba potvrzena</small><h2>Máte v ruce ovladač?</h2><p>'+carLabel()+' · čas jízdy '+time(receipt.rideSeconds)+'. Odpočet spustíte tlačítkem.</p>'+button("start","Spustit jízdu")+ref+'<p role="status"></p>';
   } else if (receipt.payload && !receipt.requested) {
-    panel.innerHTML = '<h2>'+receipt.minutes+' minut jízdy · '+price()+'</h2><p>Naskenujte QR kód v mobilním bankovnictví.</p><img class="qr" alt="QR kód pro platbu za jízdu">'+button("check","Platbu jsem odeslal")+ref;
+    const choices = [1,2].map(n => '<button class="choice" data-action="cars" data-count="'+n+'" aria-pressed="'+(receipt.cars===n)+'">'+(n===1?'1 auto':'2 auta')+'</button>').join("");
+    panel.innerHTML = '<h2>'+receipt.minutes+' minut jízdy · '+price()+'</h2><div class="choices" role="group" aria-label="Počet aut">'+choices+'</div><img class="qr" alt="QR kód pro platbu za jízdu">'+button("check","Platbu jsem odeslal")+
+      '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>'+price()+'</dd><dt>Variabilní symbol</dt><dd>'+receipt.vs+'</dd></dl></details>';
+    panel.querySelector(".account").textContent = receipt.account;
     panel.querySelector(".qr").src = "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(window.miniAutoQR(receipt.payload));
   } else {
     panel.innerHTML = '<h2>Ověření platby</h2><p role="status"></p>'+ref+button("check","Ověřit znovu")+button("leave","Nová platba","secondary");
@@ -85,19 +92,24 @@ function show(message = "") {
 }
 function cashForm(message = "") {
   stopTimers();
-  panel.innerHTML = '<h2>Hotovost za jízdu</h2><p>'+receipt.minutes+' minut · '+price()+'</p><label>PIN obsluhy<input class="cash-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>'+button("cash","Potvrdit hotovost")+button("back","Zpět","secondary");
+  panel.innerHTML = '<h2>Obsluha</h2><p>'+carLabel()+' · '+receipt.minutes+' minut · '+price()+'</p><label>PIN obsluhy<input class="cash-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>'+button("cash","Potvrdit hotovost")+button("price-form","Nastavení ceny","secondary")+button("back","Zpět","secondary");
   panel.querySelector('[role="status"]').textContent = message;
   panel.querySelector("input").focus();
 }
-async function request(action, pin) {
+function priceForm(message = "") {
+  panel.innerHTML = '<h2>Cena za 10 minut</h2><label>Jedno auto (Kč)<input class="cash-pin" id="unit-price" type="number" min="1" max="4999999" step="1" required></label><p>Pro dvě auta se cena zdvojnásobí. Nová cena platí pro nově vystavené platby na všech stanovištích.</p><label>PIN obsluhy<input class="cash-pin" id="operator-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>'+button("price","Uložit cenu")+button("back","Zpět","secondary");
+  panel.querySelector("#unit-price").value = receipt.amount / receipt.cars;
+  panel.querySelector('[role="status"]').textContent = message;
+}
+async function request(action, pin, price) {
   const response = await fetch("api.php?action="+action, {
     method:"POST", cache:"no-store", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({ticket,station,pin,revision:receipt?.revision ?? 0})
+    body:JSON.stringify({ticket,station,cars,pin,price,revision:receipt?.revision ?? 0})
   });
   if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
-async function run(action, pin) {
+async function run(action, pin, price) {
   if (busy) return;
   busy = true;
   stopTimers();
@@ -108,7 +120,21 @@ async function run(action, pin) {
   }
   panel.querySelectorAll("button").forEach(b=>b.disabled=true);
   try {
-    receipt = await request(action,pin);
+    if (action === "price") {
+      await request(action,pin,price);
+      ticket = crypto.randomUUID();
+      remember();
+      receipt = await request("create");
+    } else {
+      receipt = await request(action,pin);
+    }
+    if (action === "finish") {
+      ticket = crypto.randomUUID();
+      cars = 1;
+      remember();
+      receipt = await request("create");
+    }
+    cars = receipt.cars;
     if (legacy && receipt.payload && receipt.minutes !== 10) {
       ticket = crypto.randomUUID();
       receipt = await request("create");
@@ -119,7 +145,9 @@ async function run(action, pin) {
     offset = receipt.now-Date.now();
     show();
   } catch (error) {
-    if (action === "cash" && error.message === "403") {
+    if (action === "price" && error.message === "403") {
+      priceForm("PIN nebyl přijat.");
+    } else if (action === "cash" && error.message === "403") {
       cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.");
     } else if (action === "check" && receipt) {
       show("Spojení se nezdařilo. Ověření stejné platby zopakujeme za minutu.");
@@ -142,6 +170,26 @@ document.querySelector("#model-name").addEventListener("click",()=>{
 panel.addEventListener("click",event=>{
   const action = event.target.closest("button")?.dataset.action;
   if (!action || busy) return;
+  if (action === "cars") {
+    const count = Number(event.target.closest("button").dataset.count);
+    if (count === cars) return;
+    cars = count;
+    ticket = crypto.randomUUID();
+    return begin();
+  }
+  if (action === "confirm-finish") {
+    stopTimers();
+    panel.innerHTML = '<h2>Ukončit jízdu dříve?</h2><p>Zbývající čas propadne a terminál připraví novou platbu.</p>'+button("finish","Ano, ukončit jízdu")+button("back","Pokračovat v jízdě","secondary");
+    return;
+  }
+  if (action === "price-form") return priceForm();
+  if (action === "price") {
+    const amount = panel.querySelector("#unit-price");
+    if (!amount.reportValidity()) return;
+    const field = panel.querySelector("#operator-pin");
+    if (!field.value) return field.focus();
+    return run("price",field.value,amount.valueAsNumber);
+  }
   if (action === "back") return show();
   if (action === "retry") return begin();
   if (action === "leave") {
@@ -150,6 +198,7 @@ panel.addEventListener("click",event=>{
     return;
   }
   if (action === "new") {
+    cars = 1;
     legacy = false;
     clearLink();
     ticket = crypto.randomUUID();
