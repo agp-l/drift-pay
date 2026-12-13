@@ -40,6 +40,10 @@ final class FioStatementClient
         if (!is_array($statement) || !is_array($statement['info'] ?? null)) {
             throw new RuntimeException('Fio nevrátilo identifikaci účtu ve výpisu.');
         }
+        if (!array_key_exists('transactionList', $statement) ||
+            ($statement['transactionList'] !== null && !is_array($statement['transactionList']))) {
+            throw new RuntimeException('Výpis Fio neobsahuje platný seznam pohybů.');
+        }
         $transactions = $statement['transactionList']['transaction'] ?? [];
         if ($transactions === null) $transactions = [];
         if (!is_array($transactions) || array_keys($transactions) !== range(0, count($transactions) - 1) && $transactions !== []) {
@@ -59,6 +63,7 @@ final class FioStatementClient
         return match ($status) {
             404 => 'Fio nezná adresu požadavku (HTTP 404). Zkontroluj parametry volání API.',
             409 => 'Fio dovoluje požadavek se stejným tokenem nejvýše jednou za 30 sekund (HTTP 409).',
+            429 => 'Fio dočasně omezuje četnost dotazů (HTTP 429).',
             413 => 'Výpis Fio obsahuje příliš mnoho pohybů (HTTP 413). Zkrať období stahování.',
             422 => 'Fio odmítlo požadavek na starší historii bez autorizace (HTTP 422).',
             500 => 'Fio odmítlo token (HTTP 500): podle dokumentace neexistuje nebo není aktivní. V internetbankingu v Nastavení → API zkontroluj dokončenou autorizaci a platnost tokenu. Po aktivaci vyčkej 5 minut; nový token ulož v nastavení plateb.',

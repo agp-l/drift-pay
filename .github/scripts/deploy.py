@@ -61,7 +61,7 @@ def main():
         raise RuntimeError("Chybí nastavení WEBGLOBE_FTP_HOST, WEBGLOBE_FTP_USER nebo WEBGLOBE_FTP_PASSWORD v GitHub Actions.")
     revision = os.environ["GITHUB_SHA"].encode()
     tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-    files = [p for p in tracked if p in ROOT_FILES or p.startswith("fonts/") or
+    files = [p for p in tracked if p in ROOT_FILES or p.startswith("fonts/") or (p.startswith("js/") and p.endswith(".js")) or
              (p.startswith("private/") and not p.startswith("private/data/") and
               p != "private/config.php" and (p.endswith(".php") or p == "private/.htaccess"))]
     protocol = os.environ.get("FTP_SECURITY", "ftps").lower()
@@ -93,7 +93,9 @@ def main():
             except ftplib.error_perm:
                 ftp.cwd(posixpath.join(target, directory))
                 ftp.cwd(target)
-        for name in sorted(files, key=lambda p: p == "index.html"):
+        # Publish dependencies before their entry points on in-place FTP deployments.
+        entry_points = {"private/Donations.php": 1, "api.php": 2, "app.js": 2, "index.html": 3}
+        for name in sorted(files, key=lambda path: (entry_points.get(path, 0), path)):
             with open(name, "rb") as source:
                 ftp.storbinary("STOR " + name, source)
         ftp.storbinary("STOR deployment-version.txt", io.BytesIO(revision + b"\n"))

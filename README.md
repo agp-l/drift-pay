@@ -38,3 +38,9 @@ Původní zdrojové soubory včetně osobních odkazů a ukládání kreditu jso
 Volba **2 auta** vystaví společný QR kód za dvojnásobnou cenu. Obě auta mají jeden společný start a odpočet na platebním tabletu. Čas se vypočítá z poměru přijaté a vystavené částky s maximem 15 minut. Rozbalením **Údaje pro ruční převod** zákazník zobrazí účet, částku a VS. Během odpočtu lze potvrdit **Ukončit jízdu** a připravit stanoviště pro dalšího zákazníka.
 
 Pro změnu ceny na obrazovce QR klepněte na **Turbo Racing C66 → Nastavení ceny**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.
+
+## Kontrola změn
+
+Na vývojovém počítači s PHP a cURL spusťte `php tests/payments.php`. Test používá dočasnou souborovou evidenci a simulovaný výpis Fio. Pokrývá také opožděnou platbu po změně ceny, opakovaný start a omezení četnosti dotazů mezi tablety.
+
+V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpracované platby zajišťuje `js/ticket-session.js` a komunikaci s PHP `js/terminal-api.js`. Na serveru páruje výpisy `private/PaymentReconciler.php`. PHP i JavaScript se nasazují přímo bez sestavování.

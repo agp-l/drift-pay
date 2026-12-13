@@ -1,0 +1,53 @@
+const validTicket = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
+export class TicketSession {
+  constructor(url) {
+    this.url = url;
+    const id = Number(url.searchParams.get("auto"));
+    this.station = Number.isInteger(id) && id >= 1 && id <= 9999 ? id : 1;
+    this.key = "mini-auto-terminal-" + this.station;
+    this.oldKey = "mini-auto-dar-" + this.station;
+    this.cars = 1;
+    this.legacy = false;
+
+    const linked = new URLSearchParams(url.hash.slice(1)).get("k");
+    if (validTicket.test(linked) && /^\d{10}$/.test(url.searchParams.get("vs"))) {
+      this.ticket = linked;
+      this.legacy = true;
+      return;
+    }
+    try {
+      this.ticket = localStorage.getItem(this.key);
+      if (validTicket.test(this.ticket)) {
+        const saved = JSON.parse(localStorage.getItem(this.key + "-selection"));
+        if (saved?.ticket === this.ticket && saved.cars === 2) this.cars = 2;
+      } else {
+        this.ticket = JSON.parse(localStorage.getItem(this.oldKey))?.ticket;
+        this.legacy = validTicket.test(this.ticket);
+      }
+    } catch {
+      /* The terminal can also run without persistent browser storage. */
+    }
+    if (!validTicket.test(this.ticket)) this.ticket = crypto.randomUUID();
+  }
+
+  save() {
+    try {
+      localStorage.setItem(this.key, this.ticket);
+      localStorage.setItem(
+        this.key + "-selection",
+        JSON.stringify({ ticket: this.ticket, cars: this.cars }),
+      );
+      localStorage.removeItem(this.oldKey);
+    } catch {
+      /* In-memory state still supports the current ride. */
+    }
+  }
+
+  clearLink() {
+    if (!this.url.searchParams.has("vs") && !this.url.hash) return;
+    this.url.searchParams.delete("vs");
+    this.url.hash = "";
+    history.replaceState(null, "", this.url);
+  }
+}

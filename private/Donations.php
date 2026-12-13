@@ -5,12 +5,19 @@ use SimpleStore\Checkout\BankTransferPayment;
 use SimpleStore\Checkout\FioStatementClient;
 use SimpleStore\Checkout\FioTransferMatcher;
 
+require_once __DIR__.'/PaymentReconciler.php';
+
 final class Donations
 {
     public const OFFER_MINUTES = 10;
     public const MAX_MINUTES = 15;
 
-    public function __construct(private FileStore $store, private array $config, private FioStatementClient $bank) {}
+    private PaymentReconciler $reconciler;
+
+    public function __construct(private FileStore $store, private array $config, FioStatementClient $bank)
+    {
+        $this->reconciler = new PaymentReconciler($store, $config, $bank);
+    }
 
     public function configured(): bool
     {
@@ -65,6 +72,23 @@ final class Donations
         if (!$allowed) throw new DomainException();
     }
 
+    private function newRide(array $state, array $input, string $day): array
+    {
+        $station = $input['station'] ?? null;
+        $minutes = self::OFFER_MINUTES;
+        $cars = $input['cars'] ?? 1;
+        if (!in_array($cars, [1, 2], true)) throw new InvalidArgumentException();
+        if (!is_int($station) || $station < 1 || $station > 9999) throw new InvalidArgumentException();
+        $used = array_column($state['rows'], 'vs');
+        do {
+            $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
+        } while (in_array($vs, $used, true));
+        return ['vs'=>$vs,'station'=>$station,'minutes'=>$minutes,
+            'cars'=>$cars,'amount'=>$this->unitPrice($state)*$cars,'account_display'=>$this->config['fio_account'],
+            'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
+            'movement'=>null,'ends_at'=>null];
+    }
+
     public function handle(string $action, array $input): array
     {
         $id = $input['ticket'] ?? '';
@@ -78,23 +102,12 @@ final class Donations
         $since = $today->modify('-7 days')->format('Y-m-d');
         $account = $this->config['fio_account'];
         $issue = '';
-        $from = $this->store->transaction(function (array &$state) use ($action,$input,$ticket,$day,$since,$account,&$issue) {
+        $manualReview = false;
+        $from = $this->store->transaction(function (array &$state) use ($action,$input,$ticket,$day,$since,$account,&$issue,&$manualReview) {
             if (!isset($state['rows'][$ticket])) {
                 if (!in_array($action, ['create','cash'], true)) throw new OutOfBoundsException();
                 if ($action !== 'cash' && !$this->configured()) throw new RuntimeException();
-                $station = $input['station'] ?? null;
-                $minutes = self::OFFER_MINUTES;
-                $cars = $input['cars'] ?? 1;
-                if (!in_array($cars, [1, 2], true)) throw new InvalidArgumentException();
-                if (!is_int($station) || $station < 1 || $station > 9999) throw new InvalidArgumentException();
-                $used = array_column($state['rows'], 'vs');
-                do {
-                    $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
-                } while (in_array($vs, $used, true));
-                $state['rows'][$ticket] = ['vs'=>$vs,'station'=>$station,'minutes'=>$minutes,
-                    'cars'=>$cars,'amount'=>$this->unitPrice($state)*$cars,'account_display'=>$account,
-                    'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
-                    'movement'=>null,'ends_at'=>null];
+                $state['rows'][$ticket] = $this->newRide($state, $input, $day);
             }
             $row = &$state['rows'][$ticket];
             if (isset($input['vs']) && $input['vs'] !== $row['vs']) throw new OutOfBoundsException();
@@ -105,16 +118,18 @@ final class Donations
                 $row['paid_halers'] = $row['amount']*100;
             }
             if ($row['movement'] !== null) return null;
+            if ($action === 'check') $row['requested'] = true;
             if (!$this->configured() || $row['account_display'] !== $account) {
+                $manualReview = true;
                 $issue = 'Automatické ověření není dostupné. Ukažte obsluze variabilní symbol.';
                 return null;
             }
             if ($row['created_day'] < $since) {
+                $manualReview = true;
                 $issue = 'Starší platbu dohledá obsluha podle variabilního symbolu.';
                 return null;
             }
             if ($action !== 'check') return null;
-            $row['requested'] = true;
             if ($state['next_check'] > time()) return null;
             $state['next_check'] = time()+60;
             $oldest = $day;
@@ -127,7 +142,7 @@ final class Donations
             return $oldest;
         });
         // The slow bank request is outside the lock. Other tablets can keep using the file.
-        if ($from !== null) $this->poll($from,$day);
+        if ($from !== null) $this->reconciler->poll($from, $day);
         $row = $this->store->transaction(function (array &$state) use ($ticket,$action,$input,&$issue) {
             $row = &$state['rows'][$ticket];
             if ($action === 'start' && $row['movement'] === null) throw new InvalidArgumentException();
@@ -141,7 +156,7 @@ final class Donations
                 $row['revision'] = $revision+1;
                 $row['ends_at'] = time()+($row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
             }
-            if ($row['movement'] === null && $action === 'check' && !$issue && $state['failed']) {
+            if ($row['movement'] === null && $row['requested'] && !$issue && $state['failed']) {
                 $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
             }
             return $row;
@@ -155,59 +170,8 @@ final class Donations
             'rideSeconds'=>$row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
             'paidHalers'=>$row['paid_halers'] ?? null,
             'readyToStart'=>$row['movement'] !== null && $row['ends_at'] === null,
-            'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'payload'=>$payload,
+            'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'manualReview'=>$manualReview, 'payload'=>$payload,
             'end'=>$row['ends_at'] === null ? null : ((int)$row['ends_at'])*1000, 'now'=>time()*1000];
     }
 
-    private function poll(string $since, string $today): void
-    {
-        $account = $this->config['fio_account'];
-        try {
-            $statement = $this->bank->fetch($this->config['fio_token'], $since, $today);
-            FioTransferMatcher::account($statement['info'], $account);
-        } catch (RuntimeException $error) {
-            $this->store->transaction(static function (array &$state) { $state['failed'] = true; });
-            // These two Simple Store classes only expose redacted transport/account diagnostics.
-            error_log('Mini auto / Fio: '.$error->getMessage());
-            return;
-        }
-        $this->store->transaction(function (array &$state) use ($statement,$account,$today,$since) {
-            $pending = [];
-            $used = [];
-            foreach ($state['rows'] as $ticket=>$row) {
-                if ($row['account_display'] !== $account) continue;
-                if ($row['movement'] !== null) $used[$row['movement']] = true;
-                elseif ($row['requested'] && $row['created_day'] >= $since) $pending[$row['vs']] = $ticket;
-            }
-            foreach ($statement['transactions'] as $entry) {
-                if (!is_array($entry)) continue;
-                $movement = FioTransferMatcher::credit($entry);
-                if (!$movement) continue;
-                $date = $entry['column0']['value'] ?? null;
-                if (is_int($date)) {
-                    $date = (new DateTimeImmutable('@'.intdiv($date,1000)))
-                        ->setTimezone(new DateTimeZone('Europe/Prague'))->format('Y-m-d');
-                }
-                if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}/', $date)) continue;
-                $date = substr($date,0,10);
-                if ($date > $today || $date < $since) continue;
-                $ticket = $pending[$movement['vs']] ?? null;
-                if ($ticket === null || isset($used[$movement['id']])) continue;
-                $row = $state['rows'][$ticket];
-                if ($row['created_day'] > $date) continue;
-                // The original quote fixes the tariff, including tickets created before this change.
-                $quotedHalers = (int)$row['amount']*100;
-                $rate = intdiv($quotedHalers, (int)$row['minutes']);
-                $paid = $movement['halers'];
-                $billable = min($paid, self::MAX_MINUTES*$rate);
-                $seconds = max(1, intdiv($billable*60, $rate));
-                $state['rows'][$ticket]['ride_seconds'] = min(self::MAX_MINUTES*60, $seconds);
-                $state['rows'][$ticket]['paid_halers'] = $paid;
-                $state['rows'][$ticket]['movement'] = $movement['id'];
-                $used[$movement['id']] = true;
-                unset($pending[$movement['vs']]);
-            }
-            $state['failed'] = false;
-        });
-    }
 }
