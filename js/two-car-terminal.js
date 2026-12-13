@@ -1,4 +1,4 @@
-import { RideTerminal } from "./ride-terminal.js?v=5";
+import { RideTerminal } from "./ride-terminal.js?v=6";
 import { TicketSession } from "./ticket-session.js?v=3";
 
 import { OperatorSettings } from "./operator-settings.js";
@@ -22,6 +22,8 @@ export class TwoCarTerminal {
     this.status = document.querySelector("#race-status");
     this.startButton.addEventListener("click", () => this.startRace());
     this.settings = settings;
+    document.querySelector("#sign-price").textContent = new Intl.NumberFormat("cs-CZ").format(settings.price) + " Kč";
+    this.notice = document.querySelector("#track-notice");
     this.capacity = settings.capacity ?? 2;
     this.settingsDialog = new OperatorSettings(this);
     // After a capacity decrease, recover issued tickets so paid rides can finish.
@@ -124,29 +126,28 @@ export class TwoCarTerminal {
       if (ride.panel.parentElement !== parent) parent.append(ride.panel);
       ride.panel.hidden = !eligible.includes(ride) || (quoted(ride) && ride !== this.checkout);
       if (ride.panel.hidden) return;
-      if (onTrack) {
-        trackCount++;
-        if (!ride.panel.querySelector(".race-model")) {
-          ride.panel.prepend(document.querySelector("#race-model").content.cloneNode(true));
-        }
-      } else {
-        checkoutCount++;
-      }
+      if (onTrack) trackCount++; else checkoutCount++;
       ride.panel.classList.toggle("running", Boolean(r?.end && secondsLeft(ride)));
       const clock = ride.panel.querySelector(".race-time");
       if (clock && r?.end) {
         const sec = secondsLeft(ride);
         const value = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-        if (clock.textContent !== value) clock.textContent = value;
+        if (clock.textContent !== value) {
+          clock.textContent = value;
+          ride.panel.querySelector("progress").value = Math.min(sec, r.rideSeconds);
+        }
       }
       const together = ride.panel.querySelector('[data-action="cars"][data-count="2"]');
       if (together) together.hidden = !this.canJoin(ride);
       const start = ride.panel.querySelector('[data-action="start"]');
       if (start) start.disabled = Boolean(this.starting || ride.busy);
     });
-    this.board.classList.toggle("compact", trackCount <= 2 && !this.grid.querySelector(".finish-confirm:not([hidden])") &&
-      Array.from(this.grid.children).every(view => view.hidden || view.classList.contains("running")));
     this.panel.hidden = checkoutCount === 0;
+    this.notice.hidden = !this.panel.hidden;
+    if (!this.notice.hidden) {
+      const message = eligible.some(available) ? "Další jízdu můžete připravit níže." : "Právě je obsazeno.";
+      if (this.notice.textContent !== message) this.notice.textContent = message;
+    }
     this.board.hidden = trackCount === 0 && !this.status.textContent;
     const ready = this.ready();
     this.startButton.hidden = ready.length < 2;

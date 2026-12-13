@@ -9,9 +9,9 @@
     <link rel="apple-touch-icon" href="terminal-icons/terminal-180.png" />
     <link rel="manifest" href="manifest.php" />
     <title>Pojďte závodit! · Jízdní automat</title>
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
     <script defer src="qr.js"></script>
-    <script defer src="app.js?v=9"></script>
+    <script defer src="app.js?v=10"></script>
   </head>
   <body>
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">              <defs>
@@ -44,11 +44,6 @@
         <div class="kicker"><span class="stripes" aria-hidden="true">▰▰▰</span> DRIFTOVACÍ AUTÍČKA</div>
         <h1>Pojďte <em>závodit!</em></h1>
       </section>
-      <section class="race-board" aria-label="Jízdy" hidden>
-        <div id="race-clocks"></div>
-        <button id="race-start" type="button" class="primary" hidden></button>
-        <p id="race-status" role="status"></p>
-      </section>
       <div class="layout">
         <figure class="vehicle">
           <div class="stage">
@@ -68,16 +63,20 @@
             <span class="modelscale">Měřítko <b>1:76</b></span>
           </figcaption>
         </figure>
-        <section id="panel" class="panel" aria-label="Platba a odpočet">
+        <section class="panel" aria-label="Cena a platba">
+          <div class="tariff"><small>JÍZDA PRO JEDNO AUTO</small>
+            <h2>10 minut jízdy <span aria-hidden="true">·</span> <span id="sign-price" class="ride-price"></span></h2>
+          </div>
+          <div id="panel" aria-label="Platby"></div>
+          <p id="track-notice" hidden></p>
         </section>
       </div>
+      <section class="race-board" aria-label="Jízdy" hidden>
+        <div id="race-clocks"></div>
+        <button id="race-start" type="button" class="primary" hidden></button>
+        <p id="race-status" role="status"></p>
+      </section>
     </main>
-    <template id="race-model">
-      <div class="race-model">
-        <svg viewBox="0 0 740 335" aria-hidden="true"><use href="#c66-photo" /></svg>
-        <div><small>MODEL AUTA</small><b>Turbo Racing C66</b><span>Měřítko 1:76</span></div>
-      </div>
-    </template>
     <dialog id="operator-settings" aria-labelledby="settings-title">
       <form>
         <h2 id="settings-title">Nastavení terminálu</h2>

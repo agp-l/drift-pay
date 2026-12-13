@@ -69,6 +69,7 @@ export class RideTerminal {
     this.panel.innerHTML =
       '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>Na trati</small></div>' +
       '<strong class="race-time" role="timer"></strong>' +
+      '<progress class="time-bar" aria-label="Zbývající čas jízdy" max="' + this.receipt.rideSeconds + '" value="0"></progress>' +
       button("confirm-finish", "Ukončit jízdu", "finish-ride") +
       '<div class="finish-confirm" hidden><p>Ukončit jízdu před vypršením času?</p>' +
       button("finish", "Ano, ukončit", "secondary") + button("back", "Pokračovat v jízdě", "secondary") + '</div>';
@@ -93,8 +94,8 @@ export class RideTerminal {
   showQuote() {
     const joint = this.receipt.cars === 2;
     this.panel.innerHTML =
-      "<small>" + (joint ? "Společná platba · " + this.carLabel() : "Platba · " + this.carLabel()) + "</small><h2>" +
-      this.receipt.minutes + ' minut jízdy · <span class="ride-price">' + this.price() + '</span></h2>' +
+      '<div class="quote-heading">' + (joint ? "Společná platba · " : "Platba · ") + this.carLabel() +
+      (joint || this.receipt.amount !== this.board.settings.price ? ' · <b>' + this.price() + '</b>' : '') + '</div>' +
       '<button class="payment-switch" data-action="cars" data-count="' + (joint ? 1 : 2) + '">' +
       (joint ? "Zpět na platbu za jedno auto" : this.board.pairAction(this)) + '</button>' +
       '<img class="qr" alt="QR kód pro platbu za jízdu">' +
