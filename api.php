@@ -24,15 +24,13 @@ try {
     $path = __DIR__.'/private/config.php';
     if (!is_file($path)) reply(503);
     $config = require $path;
-    if (!is_int($config['rate']) || $config['rate'] < 1 || !is_array($config['minutes']) || !$config['minutes']) reply(503);
-    foreach ($config['minutes'] as $m) {
-        if (!is_int($m) || $m < 1 || $m > Donations::MAX_MINUTES || $m*$config['rate'] > 9999999) reply(503);
-    }
+    if (!is_int($config['rate'] ?? null) || $config['rate'] < 1 ||
+        $config['rate'] * Donations::OFFER_MINUTES > 9999999) reply(503);
     $store = new FileStore($config['data_dir'] ?? __DIR__.'/private/data');
     $service = new Donations($store, $config, new FioStatementClient());
     $action = $_GET['action'] ?? '';
     if ($action === 'config' && $_SERVER['REQUEST_METHOD'] === 'GET') reply(200,$service->settings());
-    if (!in_array($action, ['create','check','resume','start','cash','pause'],true)) reply(404);
+    if (!in_array($action, ['create','check','resume','start','cash'],true)) reply(404);
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405);
     if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') reply(415);
     $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);

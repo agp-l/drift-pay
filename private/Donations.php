@@ -7,6 +7,7 @@ use SimpleStore\Checkout\FioTransferMatcher;
 
 final class Donations
 {
+    public const OFFER_MINUTES = 10;
     public const MAX_MINUTES = 15;
 
     public function __construct(private FileStore $store, private array $config, private FioStatementClient $bank) {}
@@ -24,7 +25,7 @@ final class Donations
             if (empty($this->config['cash_pin'])) $this->store->operatorPin();
         });
         return ['ready' => $this->configured(),
-            'rate' => $this->config['rate'], 'options' => $this->config['minutes']];
+            'rate' => $this->config['rate'], 'options' => [self::OFFER_MINUTES]];
     }
 
     private function authorizeCash($pin): void
@@ -65,9 +66,8 @@ final class Donations
                 if (!in_array($action, ['create','cash'], true)) throw new OutOfBoundsException();
                 if ($action !== 'cash' && !$this->configured()) throw new RuntimeException();
                 $station = $input['station'] ?? null;
-                $minutes = $input['minutes'] ?? null;
-                if (!is_int($station) || $station < 1 || $station > 9999 ||
-                    !in_array($minutes, $this->config['minutes'], true)) throw new InvalidArgumentException();
+                $minutes = self::OFFER_MINUTES;
+                if (!is_int($station) || $station < 1 || $station > 9999) throw new InvalidArgumentException();
                 $used = array_column($state['rows'], 'vs');
                 do {
                     $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
@@ -76,15 +76,15 @@ final class Donations
                     'amount'=>$minutes*$this->config['rate'],'account_display'=>$account,
                     'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
                     'movement'=>null,'ends_at'=>null];
-                if ($action === 'cash') {
-                    $state['rows'][$ticket]['method'] = 'cash';
-                    $state['rows'][$ticket]['movement'] = 'cash:'.$vs;
-                    $state['rows'][$ticket]['paid_halers'] = $minutes*$this->config['rate']*100;
-                }
             }
             $row = &$state['rows'][$ticket];
             if (isset($input['vs']) && $input['vs'] !== $row['vs']) throw new OutOfBoundsException();
-            if ($action === 'cash' && ($row['method'] ?? '') !== 'cash') throw new InvalidArgumentException();
+            if ($action === 'cash' && ($row['method'] ?? '') !== 'cash') {
+                if ($row['requested'] || $row['movement'] !== null) throw new InvalidArgumentException();
+                $row['method'] = 'cash';
+                $row['movement'] = 'cash:'.$row['vs'];
+                $row['paid_halers'] = $row['amount']*100;
+            }
             if ($row['movement'] !== null) return null;
             if (!$this->configured() || $row['account_display'] !== $account) {
                 $issue = 'Automatické ověření není dostupné. Ukažte obsluze variabilní symbol.';
@@ -114,11 +114,6 @@ final class Donations
             if ($action === 'start' && $row['movement'] === null) throw new InvalidArgumentException();
             $revision = $row['revision'] ?? 0;
             $current = ($input['revision'] ?? 0) === $revision;
-            if ($action === 'pause' && $current && $row['ends_at'] !== null && $row['ends_at'] > time()) {
-                $row['remaining_seconds'] = max(1,$row['ends_at']-time());
-                $row['ends_at'] = null;
-                $row['revision'] = $revision+1;
-            }
             if ($action === 'start' && $current && $row['ends_at'] === null) {
                 $row['revision'] = $revision+1;
                 $row['ends_at'] = time()+($row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
