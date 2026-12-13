@@ -79,7 +79,6 @@ nav {
   letter-spacing: -5px;
   margin-right: 8px;
 }
-.scale,
 .modelscale {
   font: 14px var(--mono);
 }
@@ -105,10 +104,9 @@ small {
 small {
   color: var(--green-dark);
 }
-.kicker i {
-  width: 24px;
-  height: 3px;
-  background: var(--green);
+.kicker .stripes {
+  margin: 0;
+  line-height: 1;
 }
 h1,
 h2,
@@ -172,16 +170,6 @@ h1 em {
   height: auto;
   filter: drop-shadow(0 3px 3px rgb(22 30 18 / 22%));
   transform: translateY(4%);
-}
-.scale {
-  position: absolute;
-  z-index: 2;
-  right: 15px;
-  top: 15px;
-  border: 1px solid #9cad99;
-  border-radius: 4px;
-  padding: 2px 6px;
-  background: #edf3e6;
 }
 .checker,
 .flag {
@@ -388,9 +376,6 @@ progress {
   h1 br {
     display: none;
   }
-  h1 em:before {
-    content: " ";
-  }
   .stage {
     height: clamp(85px, 16svh, 148px);
     flex: none;
@@ -473,18 +458,12 @@ progress {
   .intro {
     margin: 0 0 7px;
   }
-  .intro .kicker {
-    display: none;
-  }
   h1 {
     font-size: 30px;
     margin: 0;
   }
   h1 br {
     display: none;
-  }
-  h1 em:before {
-    content: " ";
   }
   .layout {
     grid-template-columns: 1fr 1.2fr;
@@ -560,7 +539,9 @@ small {
   text-align: left;
   min-height: 0;
 }
-.stage .scale {
+.shop-price {
+  margin-top: 3px;
+  font-family: var(--mono);
   font-size: clamp(10px, 1.6vw, 12px);
 }
 .cash-pin {
