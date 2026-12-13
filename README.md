@@ -37,7 +37,7 @@ Původní zdrojové soubory včetně osobních odkazů a ukládání kreditu jso
 
 Volba **2 auta** vystaví společný QR kód za dvojnásobnou cenu. Obě auta mají jeden společný start a odpočet na platebním tabletu. Čas se vypočítá z poměru přijaté a vystavené částky s maximem 15 minut. Rozbalením **Údaje pro ruční převod** zákazník zobrazí účet, částku a VS. Během odpočtu lze potvrdit **Ukončit jízdu** a připravit stanoviště pro dalšího zákazníka.
 
-Pro změnu ceny na obrazovce QR klepněte na **Turbo Racing C66 → Nastavení ceny**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.
+Pro změnu ceny na obrazovce QR klepněte na **Turbo Racing C66 → Cena a počet aut**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.
 
 ## Kontrola změn
 
@@ -49,4 +49,4 @@ V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpra
 
 Každá samostatná platba má vlastní QR, VS a zaplacenou délku jízdy. Jakmile zákazník odešle první platbu, může další platit u stejného terminálu. Po potvrzení plateb lze zvolit start jednotlivého auta nebo společný start všech připravených jízd. Server spustí celou skupinu v jedné transakci se shodným okamžikem startu. Každé auto si ponechá svou zaplacenou dobu. Ukončení samostatné jízdy se potvrzuje přímo u její časomíry.
 
-Výchozí kapacita jsou dvě auta. Počet nastavte v `index.html` atributem `data-car-count` (1 až 12). Kapacitu snižujte po dokončení rozpracovaných jízd. Pro jednu rodinnou platbu se auta párují jako 1+2, 3+4 atd. Zbývající auta mohou mít vlastní samostatné zákazníky. Společný start nezávisí na těchto dvojicích. Jedna aplikace na jednom terminálu spravuje svůj vlastní park aut.
+Výchozí kapacita jsou dvě auta. Klepnutím na **Turbo Racing C66 → Cena a počet aut** otevřete nastavení chráněné PINem. Zvolte 1 až 12 aut a cenu jedné desetiminutové jízdy. Při obsazení všech aut otevře název modelu přímo nastavení. Sdílená konfigurace se na ostatních terminálech načte při obnovení stránky. Již zaplacené jízdy mohou doběhnout také po snížení počtu aut. Pro jednu rodinnou platbu se auta párují jako 1+2, 3+4 atd. Zbývající auta mohou mít vlastní samostatné zákazníky. Společný start nezávisí na těchto dvojicích. Jedna aplikace na jednom terminálu spravuje svůj vlastní park aut.

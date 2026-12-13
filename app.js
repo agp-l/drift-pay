@@ -11,9 +11,12 @@ if ("serviceWorker" in navigator) {
 }
 
 const panel = document.querySelector("#panel");
-import("./js/two-car-terminal.js?v=4")
-  .then(({ TwoCarTerminal }) => {
-    const terminal = new TwoCarTerminal(panel, document.querySelector("#model-name"));
+import("./js/two-car-terminal.js?v=5")
+  .then(async ({ TwoCarTerminal }) => {
+    const response = await fetch("api.php?action=config", {cache: "no-store"});
+    if (!response.ok) throw new Error("config");
+    const settings = await response.json();
+    const terminal = new TwoCarTerminal(panel, document.querySelector("#model-name"), settings);
     return terminal.begin();
   })
   .catch(() => {

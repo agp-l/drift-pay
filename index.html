@@ -9,11 +9,27 @@
     <link rel="apple-touch-icon" href="terminal-icons/terminal-180.png" />
     <link rel="manifest" href="manifest.php" />
     <title>Pojďte závodit! · Jízdní automat</title>
-    <link rel="stylesheet" href="style.css?v=10" />
+    <link rel="stylesheet" href="style.css?v=11" />
     <script defer src="qr.js"></script>
-    <script defer src="app.js?v=8"></script>
+    <script defer src="app.js?v=9"></script>
   </head>
   <body>
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">              <defs>
+                <!-- Obrys fotografie odděluje karoserii a spoiler od bílého pozadí. -->
+                <clipPath id="car-outline">
+                  <path clip-rule="evenodd" d="M72 253 Q72 249 78 245 L78 236 91 218 95 194
+                    102 183 111 164 117 158 Q122 143 149 134 L188 121 227 111 246 95
+                    247 89 255 86 260 87 Q290 62 321 49 Q358 37 472 35 L477 32 508 26
+                    514 28 514 31 Q567 23 651 34 L672 32 Q678 31 676 39 L669 66 650 66
+                    Q638 65 632 55 L611 51 606 80 620 89 650 94 655 110 649 132 657 144
+                    656 151 660 154 656 177 661 188 660 196 636 204 Q627 239 601 238
+                    L592 235 406 275 384 269 Q369 295 338 290 L309 289 Q215 319 150 291
+                    Q84 277 72 258 Z M552 46 Q574 55 590 68 L592 48 Z"/>
+                </clipPath>
+
+              <symbol id="c66-photo" viewBox="0 0 740 335"><image href="car.webp" width="740" height="335" clip-path="url(#car-outline)" />
+              </symbol>
+              </defs></svg>
     <!--
     <header>
       <nav class="wrap">
@@ -39,20 +55,7 @@
             <div class="ghost" aria-hidden="true">C66</div>
             <svg class="car-photo" viewBox="0 0 740 335" role="img"
                  aria-label="Zelené závodní autíčko Turbo Racing s číslem 66">
-              <defs>
-                <!-- Obrys fotografie odděluje karoserii a spoiler od bílého pozadí. -->
-                <clipPath id="car-outline">
-                  <path clip-rule="evenodd" d="M72 253 Q72 249 78 245 L78 236 91 218 95 194
-                    102 183 111 164 117 158 Q122 143 149 134 L188 121 227 111 246 95
-                    247 89 255 86 260 87 Q290 62 321 49 Q358 37 472 35 L477 32 508 26
-                    514 28 514 31 Q567 23 651 34 L672 32 Q678 31 676 39 L669 66 650 66
-                    Q638 65 632 55 L611 51 606 80 620 89 650 94 655 110 649 132 657 144
-                    656 151 660 154 656 177 661 188 660 196 636 204 Q627 239 601 238
-                    L592 235 406 275 384 269 Q369 295 338 290 L309 289 Q215 319 150 291
-                    Q84 277 72 258 Z M552 46 Q574 55 590 68 L592 48 Z"/>
-                </clipPath>
-              </defs>
-              <image href="car.webp" width="740" height="335" clip-path="url(#car-outline)" />
+              <use href="#c66-photo" />
             </svg>
             <span class="checker" aria-hidden="true"></span>
           </div>
@@ -65,10 +68,27 @@
             <span class="modelscale">Měřítko <b>1:76</b></span>
           </figcaption>
         </figure>
-        <section id="panel" class="panel" data-car-count="2" aria-label="Platba a odpočet">
+        <section id="panel" class="panel" aria-label="Platba a odpočet">
         </section>
       </div>
     </main>
+    <template id="race-model">
+      <div class="race-model">
+        <svg viewBox="0 0 740 335" aria-hidden="true"><use href="#c66-photo" /></svg>
+        <div><small>MODEL AUTA</small><b>Turbo Racing C66</b><span>Měřítko 1:76</span></div>
+      </div>
+    </template>
+    <dialog id="operator-settings" aria-labelledby="settings-title">
+      <form>
+        <h2 id="settings-title">Nastavení terminálu</h2>
+        <label>Cena za 10 minut pro jedno auto (Kč)<input class="cash-pin" name="price" type="number" min="1" max="4999999" required /></label>
+        <label>Počet provozovaných aut<input class="cash-pin" name="capacity" type="number" min="1" max="12" required /></label>
+        <label>PIN obsluhy<input class="cash-pin" name="pin" type="password" inputmode="numeric" autocomplete="off" required /></label>
+        <p role="status"></p>
+        <button class="primary" type="submit">Uložit nastavení</button>
+        <button class="secondary" type="button" data-close>Zavřít</button>
+      </form>
+    </dialog>
     <!--
     <footer class="wrap">
       <span><i class="flag" aria-hidden="true"></i> Pojďte závodit!</span>

@@ -121,20 +121,12 @@ export class RideTerminal {
       this.price() +
       '</p><label>PIN obsluhy<input class="cash-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>' +
       button("cash", "Potvrdit hotovost") +
-      button("price-form", "Nastavení ceny", "secondary") +
+      button("price-form", "Cena a počet aut", "secondary") +
       button("back", "Zpět", "secondary");
     this.panel.querySelector('[role="status"]').textContent = message;
     this.panel.querySelector("input").focus();
   }
-  priceForm(message = "") {
-    this.panel.innerHTML =
-      '<h2>Cena za 10 minut</h2><label>Jedno auto (Kč)<input class="cash-pin" id="unit-price" type="number" min="1" max="4999999" step="1" required></label><p>Pro dvě auta se cena zdvojnásobí. Nová cena platí pro nově vystavené platby na všech stanovištích.</p><label>PIN obsluhy<input class="cash-pin" id="operator-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>' +
-      button("price", "Uložit cenu") +
-      button("back", "Zpět", "secondary");
-    this.panel.querySelector("#unit-price").value = this.receipt.amount / this.receipt.cars;
-    this.panel.querySelector('[role="status"]').textContent = message;
-  }
-  async run(action, pin, unitPrice) {
+  async run(action, pin) {
     if (this.busy) return;
     this.busy = true;
     this.board.update();
@@ -146,14 +138,7 @@ export class RideTerminal {
     }
     this.panel.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
-      if (action === "price") {
-        await this.request(action, pin, unitPrice);
-        this.session.ticket = crypto.randomUUID();
-        this.session.save();
-        this.receipt = await this.request("create");
-      } else {
-        this.receipt = await this.request(action, pin);
-      }
+      this.receipt = await this.request(action, pin);
       if (action === "finish") {
         this.session.ticket = crypto.randomUUID();
         this.session.cars = 1;
@@ -171,9 +156,7 @@ export class RideTerminal {
       this.offset = this.receipt.now - Date.now();
       this.show();
     } catch (error) {
-      if (action === "price" && error.message === "403") {
-        this.priceForm("PIN nebyl přijat.");
-      } else if (action === "cash" && error.message === "403") {
+      if (action === "cash" && error.message === "403") {
         this.cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.");
       } else if (action === "check" && this.receipt) {
         this.show("Spojení se nezdařilo. Ověření stejné platby zopakujeme za minutu.");
@@ -214,14 +197,7 @@ export class RideTerminal {
       this.panel.querySelector(".finish-confirm").hidden = false;
       return;
     }
-    if (action === "price-form") return this.priceForm();
-    if (action === "price") {
-      const amount = this.panel.querySelector("#unit-price");
-      if (!amount.reportValidity()) return;
-      const field = this.panel.querySelector("#operator-pin");
-      if (!field.value) return field.focus();
-      return this.run("price", field.value, amount.valueAsNumber);
-    }
+    if (action === "price-form") return this.board.settingsDialog.open();
     if (action === "back") return this.show();
     if (action === "retry") return this.begin();
     if (action === "leave") {

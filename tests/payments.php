@@ -31,10 +31,17 @@ $client = new FioStatementClient(static function () use (&$calls, &$response) {
 $service = new Donations($store, $config, $client);
 $input = ['ticket'=>'00000000-0000-0000-0000-000000000001', 'cars'=>2, 'station'=>1];
 try {
-    $service->setPrice(['price'=>50, 'pin'=>'test']);
+    verify($service->settings()['capacity'] === 2, 'Default capacity');
+    $service->setPrice(['price'=>50, 'capacity'=>4, 'pin'=>'test']);
+    try {
+        $service->setPrice(['price'=>99, 'capacity'=>13, 'pin'=>'test']);
+        throw new RuntimeException('Invalid capacity accepted');
+    } catch (InvalidArgumentException $expected) {}
+    verify($service->settings()['capacity'] === 4 && $service->settings()['price'] === 50, 'Atomic settings update');
     $quote = $service->handle('create', $input);
     verify($quote['amount'] === 100 && $calls === 0, 'Two-car quote');
     $service->setPrice(['price'=>75, 'pin'=>'test']);
+    verify($service->settings()['capacity'] === 4, 'Price-only update preserves capacity');
     $pending = $service->handle('check', $input);
     verify($pending['requested'] && !$pending['readyToStart'] && $pending['issue'] !== '', 'Bank unavailable');
     $pending = $service->handle('resume', $input);

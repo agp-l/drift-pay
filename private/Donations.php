@@ -28,12 +28,12 @@ final class Donations
 
     public function settings(): array
     {
-        $price = $this->store->transaction(function (array $state) {
+        $settings = $this->store->transaction(function (array $state) {
             if (empty($this->config['cash_pin'])) $this->store->operatorPin();
-            return $this->unitPrice($state);
+            return ['price'=>$this->unitPrice($state), 'capacity'=>$state['capacity'] ?? 2];
         });
-        return ['ready' => $this->configured(),
-            'price' => $price, 'rate' => $price / self::OFFER_MINUTES, 'options' => [self::OFFER_MINUTES]];
+        return $settings + ['ready' => $this->configured(),
+            'rate' => $settings['price'] / self::OFFER_MINUTES, 'options' => [self::OFFER_MINUTES]];
     }
 
     private function unitPrice(array $state): int
@@ -46,10 +46,15 @@ final class Donations
         $this->authorizeOperator($input['pin'] ?? null);
         $price = $input['price'] ?? null;
         if (!is_int($price) || $price < 1 || $price > 4999999) throw new InvalidArgumentException();
-        $this->store->transaction(static function (array &$state) use ($price) {
+        $capacity = $input['capacity'] ?? null;
+        if (array_key_exists('capacity', $input) && (!is_int($capacity) || $capacity < 1 || $capacity > 12)) {
+            throw new InvalidArgumentException();
+        }
+        return $this->store->transaction(static function (array &$state) use ($price, $capacity) {
             $state['unit_price'] = $price;
+            if ($capacity !== null) $state['capacity'] = $capacity;
+            return ['price'=>$price, 'capacity'=>$state['capacity'] ?? 2];
         });
-        return ['price' => $price];
     }
 
     private function authorizeOperator($pin): void

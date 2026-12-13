@@ -650,3 +650,39 @@ small {
 @media (min-height: 570px) {
   .race-board.compact { position: sticky; top: 0; z-index: 4; background: #fafbf8; padding-block: 4px; }
 }
+
+#race-clocks .ride-view {
+  overflow: hidden;
+  border-color: #b7c8b7;
+  background: white;
+  color: var(--ink);
+  gap: 7px;
+}
+#race-clocks .race-model {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 22px);
+  margin: -14px -18px 3px;
+  padding: 5px 12px;
+  background: radial-gradient(#bdcbb7 .8px, transparent 1px) 0 0/12px 12px, #edf3e6;
+  border-bottom: 1px solid var(--line);
+}
+.race-model svg { width: min(52%, 190px); height: 74px; }
+.race-model div { display: grid; }
+.race-model b { font: 700 clamp(14px, 2vw, 24px)/1.1 var(--display); }
+.race-model span { font: 11px var(--mono); }
+#race-clocks .race-model small { color: #387346; font-size: 10px; }
+#race-clocks .running .race-heading small { color: #347147; }
+#race-clocks .race-time { color: #174e2d; }
+#race-clocks .finish-ride { color: #284934; background: #f1f6ef; }
+#operator-settings { width: min(92vw, 400px); padding: 22px; border: 1px solid var(--line); border-radius: 16px; }
+#operator-settings::backdrop { background: rgb(15 31 20 / 50%); }
+#operator-settings label { display: block; margin-top: 12px; }
+#operator-settings [role="status"]:empty { display: none; }
+@media (max-width: 680px) {
+  #race-clocks .race-model { margin: -9px -10px 0; padding: 4px; gap: 4px; }
+  .race-model svg { height: 50px; width: 52%; }
+  .race-model b { font-size: 14px; }
+  .race-model span, .race-model small { display: none; }
+}
