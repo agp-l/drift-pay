@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 SITE = "https://mapa.dobrodruzi.cz"
-ROOT_FILES = {"api.php", "app.js", "car.webp", "index.html", "qr.js", "style.css"}
+ROOT_FILES = {"api.php", "app.js", "car.webp", "index.html", "qr.js", "style.css", "manifest.php", "sw.js"}
 
 
 def public_file(name):
@@ -62,7 +62,7 @@ def main():
         raise RuntimeError("Chybí nastavení WEBGLOBE_FTP_HOST, WEBGLOBE_FTP_USER nebo WEBGLOBE_FTP_PASSWORD v GitHub Actions.")
     revision = os.environ["GITHUB_SHA"].encode()
     tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-    files = [p for p in tracked if p in ROOT_FILES or p.startswith("fonts/") or (p.startswith("js/") and p.endswith(".js")) or
+    files = [p for p in tracked if p in ROOT_FILES or p.startswith(("fonts/", "icons/")) or (p.startswith("js/") and p.endswith(".js")) or
              (p.startswith("private/") and not p.startswith("private/data/") and
               p != "private/config.php" and (p.endswith(".php") or p == "private/.htaccess"))]
     protocol = os.environ.get("FTP_SECURITY", "ftps").lower()
