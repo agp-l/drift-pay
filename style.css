@@ -17,3 +17,5 @@ h1,h2,.summary b{font-family:var(--display)}h1{letter-spacing:-.045em}small,.sta
 @media(max-width:680px) and (max-height:740px){.stage{height:74px}.intro{margin-bottom:8px}.panel .qr{width:min(155px,60%)}.reference{margin:6px 0;padding:5px 0}}
 .panel .choices{margin:8px 0}.choices .choice{display:block;text-align:center;font:700 16px Inter,sans-serif}
 .transfer{margin-top:10px;font-size:14px}.transfer summary{cursor:pointer;padding:6px 0}.transfer dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}.transfer dd{margin:0;text-align:right;font-family:var(--mono)}
+
+.ride-price{color:#187c35;white-space:nowrap}

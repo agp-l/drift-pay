@@ -4,7 +4,6 @@ const panel = document.querySelector("#panel");
 const url = new URL(location.href);
 const id = Number(url.searchParams.get("auto"));
 const station = Number.isInteger(id) && id >= 1 && id <= 9999 ? id : 1;
-document.querySelector("#station").textContent = String(station).padStart(2, "0");
 
 const key = "mini-auto-terminal-" + station;
 const oldKey = "mini-auto-dar-" + station;
@@ -79,7 +78,7 @@ function show(message = "") {
     panel.innerHTML = '<small>Platba potvrzena</small><h2>Máte v ruce ovladač?</h2><p>'+carLabel()+' · čas jízdy '+time(receipt.rideSeconds)+'. Odpočet spustíte tlačítkem.</p>'+button("start","Spustit jízdu")+ref+'<p role="status"></p>';
   } else if (receipt.payload && !receipt.requested) {
     const choices = [1,2].map(n => '<button class="choice" data-action="cars" data-count="'+n+'" aria-pressed="'+(receipt.cars===n)+'">'+(n===1?'1 auto':'2 auta')+'</button>').join("");
-    panel.innerHTML = '<h2>'+receipt.minutes+' minut jízdy · '+price()+'</h2><div class="choices" role="group" aria-label="Počet aut">'+choices+'</div><img class="qr" alt="QR kód pro platbu za jízdu">'+button("check","Platbu jsem odeslal")+
+    panel.innerHTML = '<h2>'+receipt.minutes+' minut jízdy · <span class="ride-price">'+price()+'</span></h2><div class="choices" role="group" aria-label="Počet aut">'+choices+'</div><img class="qr" alt="QR kód pro platbu za jízdu">'+button("check","Platbu jsem odeslal")+
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>'+price()+'</dd><dt>Variabilní symbol</dt><dd>'+receipt.vs+'</dd></dl></details>';
     panel.querySelector(".account").textContent = receipt.account;
     panel.querySelector(".qr").src = "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(window.miniAutoQR(receipt.payload));
