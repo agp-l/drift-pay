@@ -157,6 +157,7 @@ h1 em {
 }
 .ghost {
   position: absolute;
+  z-index: 0;
   top: -0.19em;
   left: 0.04em;
   font: 800 clamp(140px, 16vw, 240px)/1 var(--display);
@@ -164,10 +165,12 @@ h1 em {
   -webkit-text-stroke: 1px #b6c8b3;
   letter-spacing: -0.035em;
 }
-.stage img {
+.stage .car-photo {
   position: relative;
   width: 96%;
-  mix-blend-mode: multiply;
+  z-index: 1;
+  height: auto;
+  filter: drop-shadow(0 3px 3px rgb(22 30 18 / 22%));
   transform: translateY(4%);
 }
 .scale {
@@ -393,7 +396,7 @@ progress {
     flex: none;
     min-height: 0;
   }
-  .stage img {
+  .stage .car-photo {
     height: 110%;
     width: auto;
     max-width: 92%;
@@ -495,7 +498,7 @@ progress {
     height: auto;
     flex: 1;
   }
-  .stage img {
+  .stage .car-photo {
     width: 94%;
     height: auto;
   }
@@ -558,7 +561,7 @@ small {
   min-height: 0;
 }
 .stage .scale {
-  font-size: clamp(11px, 2.4vw, 14px);
+  font-size: clamp(10px, 1.6vw, 12px);
 }
 .cash-pin {
   display: block;
