@@ -5,7 +5,7 @@ export class TicketSession {
     this.url = url;
     const id = Number(url.searchParams.get("auto"));
     this.station = Number.isInteger(id) && id >= 1 && id <= 9999 ? id : 1;
-    this.key = "mini-auto-terminal-" + this.station + (slot === 2 ? "-second" : "");
+    this.key = "mini-auto-terminal-" + this.station + (slot === 1 ? "" : slot === 2 ? "-second" : "-car-" + slot);
     this.oldKey = slot === 1 ? "mini-auto-dar-" + this.station : null;
     this.cars = 1;
     this.legacy = false;

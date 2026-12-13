@@ -31,7 +31,7 @@ export class RideTerminal {
     });
   }
   carLabel() {
-    return this.receipt.cars === 2 ? "Obě auta" : this.board.label(this);
+    return this.receipt.cars === 2 ? this.board.pairLabel(this) : this.board.label(this);
   }
   price() {
     return new Intl.NumberFormat("cs-CZ").format(this.receipt.amount) + " Kč";
@@ -67,8 +67,11 @@ export class RideTerminal {
   }
   showCountdown(ref) {
     this.panel.innerHTML =
-      '<details class="ride-controls"><summary>' + this.carLabel() + ' · správa jízdy</summary>' +
-      button("confirm-finish", "Ukončit jízdu dříve", "secondary") + ref + '</details>';
+      '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>Na trati</small></div>' +
+      '<strong class="race-time" role="timer"></strong>' +
+      button("confirm-finish", "Ukončit jízdu", "finish-ride") +
+      '<div class="finish-confirm" hidden><p>Ukončit jízdu před vypršením času?</p>' +
+      button("finish", "Ano, ukončit", "secondary") + button("back", "Pokračovat v jízdě", "secondary") + '</div>';
     const expire = () => {
       this.panel.innerHTML = "<h2>" + this.carLabel() + " · čas vypršel</h2><p>Vraťte prosím ovladač.</p>" +
         button("new", "Připravit další jízdu") + ref;
@@ -81,23 +84,19 @@ export class RideTerminal {
 
   showStart(ref) {
     this.panel.innerHTML =
-      "<small>Platba potvrzena</small><h2>Máte v ruce ovladač?</h2><p>" +
-      this.carLabel() +
-      " · čas jízdy " +
-      time(this.receipt.rideSeconds) +
-      ". Odpočet spustíte tlačítkem.</p>" +
-      button("start", "Spustit jízdu") +
-      ref +
-      '<p role="status"></p>';
+      '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>Zaplaceno</small></div>' +
+      '<p>Máte ovladač? Čas jízdy <b>' + time(this.receipt.rideSeconds) + '</b>.</p>' +
+      button("start", "Spustit jízdu") + '<p role="status"></p>';
+
   }
 
   showQuote() {
     const joint = this.receipt.cars === 2;
     this.panel.innerHTML =
-      "<small>" + (joint ? "Společná platba · obě auta" : "Platba · " + this.carLabel()) + "</small><h2>" +
+      "<small>" + (joint ? "Společná platba · " + this.carLabel() : "Platba · " + this.carLabel()) + "</small><h2>" +
       this.receipt.minutes + ' minut jízdy · <span class="ride-price">' + this.price() + '</span></h2>' +
       '<button class="payment-switch" data-action="cars" data-count="' + (joint ? 1 : 2) + '">' +
-      (joint ? "Zpět na platbu za jedno auto" : "Zaplatit obě auta společně") + '</button>' +
+      (joint ? "Zpět na platbu za jedno auto" : this.board.pairAction(this)) + '</button>' +
       '<img class="qr" alt="QR kód pro platbu za jízdu">' +
       button("check", "Platbu jsem odeslal") +
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>' +
@@ -211,11 +210,8 @@ export class RideTerminal {
       return this.begin();
     }
     if (action === "confirm-finish") {
-      this.stopTimers();
-      this.panel.innerHTML =
-        "<h2>Ukončit jízdu dříve? · " + this.carLabel() + "</h2><p>Zbývající čas propadne a terminál připraví novou platbu.</p>" +
-        button("finish", "Ano, ukončit jízdu") +
-        button("back", "Pokračovat v jízdě", "secondary");
+      event.target.closest("button").hidden = true;
+      this.panel.querySelector(".finish-confirm").hidden = false;
       return;
     }
     if (action === "price-form") return this.priceForm();

@@ -45,6 +45,8 @@ Na vývojovém počítači s PHP a cURL spusťte `php tests/payments.php`. Test 
 
 V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpracované platby zajišťuje `js/ticket-session.js` a komunikaci s PHP `js/terminal-api.js`. Na serveru páruje výpisy `private/PaymentReconciler.php`. PHP i JavaScript se nasazují přímo bez sestavování.
 
-## Dva zákazníci na jednom terminálu
+## Platby a start více aut
 
-Terminál automaticky nabídne platbu za jedno volné auto. Když jsou volná obě, odkaz **Zaplatit obě auta společně** připraví společný QR kód. Po spuštění samostatné jízdy se nad platbou pro druhé auto trvale zobrazuje velký čas. Při dvou samostatných jízdách jsou oba časy vedle sebe. Obsluha může po rozbalení správy konkrétní jízdy ukončit její odpočet dříve.
+Každá samostatná platba má vlastní QR, VS a zaplacenou délku jízdy. Jakmile zákazník odešle první platbu, může další platit u stejného terminálu. Po potvrzení plateb lze zvolit start jednotlivého auta nebo společný start všech připravených jízd. Server spustí celou skupinu v jedné transakci se shodným okamžikem startu. Každé auto si ponechá svou zaplacenou dobu. Ukončení samostatné jízdy se potvrzuje přímo u její časomíry.
+
+Výchozí kapacita jsou dvě auta. Počet nastavte v `index.html` atributem `data-car-count` (1 až 12). Kapacitu snižujte po dokončení rozpracovaných jízd. Pro jednu rodinnou platbu se auta párují jako 1+2, 3+4 atd. Zbývající auta mohou mít vlastní samostatné zákazníky. Společný start nezávisí na těchto dvojicích. Jedna aplikace na jednom terminálu spravuje svůj vlastní park aut.

@@ -9,9 +9,9 @@
     <link rel="apple-touch-icon" href="terminal-icons/terminal-180.png" />
     <link rel="manifest" href="manifest.php" />
     <title>Pojďte závodit! · Jízdní automat</title>
-    <link rel="stylesheet" href="style.css?v=9" />
+    <link rel="stylesheet" href="style.css?v=10" />
     <script defer src="qr.js"></script>
-    <script defer src="app.js?v=7"></script>
+    <script defer src="app.js?v=8"></script>
   </head>
   <body>
     <!--
@@ -28,9 +28,10 @@
         <div class="kicker"><span class="stripes" aria-hidden="true">▰▰▰</span> DRIFTOVACÍ AUTÍČKA</div>
         <h1>Pojďte <em>závodit!</em></h1>
       </section>
-      <section id="race-clocks" aria-label="Zbývající čas jízd" hidden>
-        <div hidden><span></span><strong role="timer"></strong></div>
-        <div hidden><span></span><strong role="timer"></strong></div>
+      <section class="race-board" aria-label="Jízdy" hidden>
+        <div id="race-clocks"></div>
+        <button id="race-start" type="button" class="primary" hidden></button>
+        <p id="race-status" role="status"></p>
       </section>
       <div class="layout">
         <figure class="vehicle">
@@ -64,9 +65,7 @@
             <span class="modelscale">Měřítko <b>1:76</b></span>
           </figcaption>
         </figure>
-        <section id="panel" class="panel" aria-label="Platba a odpočet">
-          <div class="ride-view"></div>
-          <div class="ride-view" hidden></div>
+        <section id="panel" class="panel" data-car-count="2" aria-label="Platba a odpočet">
         </section>
       </div>
     </main>

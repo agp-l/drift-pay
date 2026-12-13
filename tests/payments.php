@@ -51,6 +51,20 @@ try {
     $store->transaction(static function (array &$state) { $state['next_check'] = 0; });
     $paid = $service->handle('check', $input);
     verify($paid['readyToStart'] && $paid['rideSeconds'] === 300 && $paid['end'] === null, 'Delayed partial payment at original tariff');
+    $second = ['ticket'=>'00000000-0000-0000-0000-000000000002', 'station'=>1, 'cars'=>1];
+    $service->handle('create', $second);
+    $group = ['tickets'=>[$input['ticket'], $second['ticket']]];
+    try {
+        $service->startRace($group);
+        throw new RuntimeException('An unpaid rider was allowed to start');
+    } catch (InvalidArgumentException $expected) {}
+    verify($service->handle('resume', $input)['readyToStart'], 'No partial start');
+    $service->handle('cash', $second + ['pin'=>'test']);
+    $race = $service->startRace($group);
+    $firstRide = $service->handle('resume', $input);
+    $secondRide = $service->handle('resume', $second);
+    verify($firstRide['end'] - 300000 === $secondRide['end'] - 600000, 'Same start, distinct durations');
+    verify($race['ends'] === $service->startRace($group)['ends'], 'Safe group retry');
     $start = $service->handle('start', $input);
     $again = $service->handle('start', $input);
     verify($start['end'] === $again['end'] && $calls === 2, 'Duplicate start');

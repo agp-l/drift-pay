@@ -1,77 +1,118 @@
-import { RideTerminal } from "./ride-terminal.js?v=3";
-import { TicketSession } from "./ticket-session.js?v=2";
+import { RideTerminal } from "./ride-terminal.js?v=4";
+import { TicketSession } from "./ticket-session.js?v=3";
 
 function secondsLeft(ride) {
   return Math.max(0, Math.ceil((ride.receipt.end - Date.now() - ride.offset) / 1000));
 }
-
 function quoted(ride) {
   return Boolean(ride.receipt?.payload && !ride.receipt.requested);
 }
-
-function expired(ride) {
-  return ride.receipt?.end && secondsLeft(ride) === 0;
+function available(ride) {
+  return quoted(ride) || Boolean(ride.receipt?.end && !secondsLeft(ride));
 }
 
 export class TwoCarTerminal {
   constructor(panel, modelButton) {
-    this.clocks = document.querySelector("#race-clocks");
-    this.rides = Array.from(panel.querySelectorAll(".ride-view"), (view, index) =>
-      new RideTerminal(view, new TicketSession(new URL(location.href), index + 1), this));
+    this.panel = panel;
+    this.grid = document.querySelector("#race-clocks");
+    this.board = this.grid.parentElement;
+    this.startButton = document.querySelector("#race-start");
+    this.status = document.querySelector("#race-status");
+    this.startButton.addEventListener("click", () => this.startRace());
+    const count = Number(panel.dataset.carCount);
+    this.rides = Array.from({length: Number.isInteger(count) && count >= 1 && count <= 12 ? count : 2}, (_, i) => {
+      const view = document.createElement("div");
+      view.className = "ride-view";
+      panel.append(view);
+      return new RideTerminal(view, new TicketSession(new URL(location.href), i + 1), this);
+    });
     this.checkout = this.rides[0];
     modelButton.addEventListener("click", () => {
       const current = this.checkout;
-      if (current && !current.panel.hidden && !current.busy && current.panel.querySelector(".qr")) {
-        current.cashForm();
-      }
+      if (current && !current.panel.hidden && !current.busy && current.panel.querySelector(".qr")) current.cashForm();
     });
   }
 
-  label(ride) {
-    return "Auto " + (this.rides.indexOf(ride) + 1);
+  label(ride) { return "Auto " + (this.rides.indexOf(ride) + 1); }
+  partner(ride) { return this.rides[this.rides.indexOf(ride) ^ 1]; }
+  pairLabel(ride) {
+    const first = 2 * Math.floor(this.rides.indexOf(ride) / 2) + 1;
+    return "Auta " + first + " a " + (first + 1);
   }
-
-  jointRide() {
-    return this.rides.find(ride => ride.session.cars === 2 && !expired(ride));
+  pairAction(ride) {
+    return this.rides.length === 2 ? "Zaplatit obě auta společně" : "Zaplatit společně · " + this.pairLabel(ride);
   }
-
-  canOperate(ride) {
-    return !ride.panel.hidden;
+  isJoint(ride) {
+    return ride?.session.cars === 2 && !(ride.receipt?.end && !secondsLeft(ride));
   }
-
+  canOperate(ride) { return !ride.panel.hidden && !this.starting; }
   canJoin(ride) {
-    const other = this.rides.find(candidate => candidate !== ride);
-    return !this.jointRide() && !other.busy && (quoted(other) || expired(other));
+    const other = this.partner(ride);
+    return other && !other.busy && available(other) && !this.isJoint(other);
+  }
+  ready() {
+    return this.rides.filter(ride => !ride.panel.hidden && ride.receipt?.readyToStart && !ride.busy);
+  }
+
+  async startRace() {
+    const riders = this.ready();
+    if (this.starting || riders.length < 2) return;
+    this.starting = true;
+    this.status.textContent = "";
+    this.update();
+    try {
+      const result = await riders[0].api.send("raceStart", {tickets: riders.map(ride => ride.session.ticket)});
+      for (const ride of riders) {
+        ride.receipt.end = result.ends[ride.receipt.vs];
+        ride.receipt.readyToStart = false;
+        ride.offset = result.now - Date.now();
+        ride.show();
+      }
+    } catch {
+      await Promise.all(riders.map(ride => ride.run("resume")));
+      if (riders.some(ride => !ride.receipt?.end)) this.status.textContent = "Společný start se nepodařilo potvrdit. Zkontrolujte stav jízd.";
+    } finally {
+      this.starting = false;
+      this.update();
+    }
   }
 
   update() {
-    const joint = this.jointRide();
-    const eligible = joint ? [joint] : this.rides;
-    // Finish verification and hand over the controller before offering a new QR.
-    const awaitingStart = eligible.some(ride => ride.receipt && !ride.receipt.end && !quoted(ride));
-    const offers = awaitingStart ? [] : eligible.filter(quoted);
-    if (!offers.includes(this.checkout)) this.checkout = offers[0];
-    let running = 0;
-    this.rides.forEach((ride, index) => {
-      const allowed = eligible.includes(ride);
-      const clock = this.clocks.children[index];
-      const seconds = allowed && ride.receipt?.end ? secondsLeft(ride) : 0;
-      clock.hidden = seconds === 0;
-      if (seconds > 0) {
-        running++;
-        const label = ride.carLabel();
-        const value = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-        if (clock.firstElementChild.textContent !== label) clock.firstElementChild.textContent = label;
-        if (clock.lastElementChild.textContent !== value) clock.lastElementChild.textContent = value;
+    const eligible = this.rides.filter(ride => !this.isJoint(this.partner(ride)));
+    const offers = eligible.filter(quoted);
+    const preparing = this.checkout?.busy && !this.checkout.receipt && eligible.includes(this.checkout);
+    if (!preparing && !offers.includes(this.checkout)) this.checkout = offers[0];
+    let trackCount = 0, checkoutCount = 0;
+    this.rides.forEach(ride => {
+      const r = ride.receipt;
+      const onTrack = Boolean(r?.end || r?.readyToStart);
+      const parent = onTrack ? this.grid : this.panel;
+      if (ride.panel.parentElement !== parent) parent.append(ride.panel);
+      ride.panel.hidden = !eligible.includes(ride) || (quoted(ride) && ride !== this.checkout);
+      if (ride.panel.hidden) return;
+      if (onTrack) trackCount++; else checkoutCount++;
+      ride.panel.classList.toggle("running", Boolean(r?.end && secondsLeft(ride)));
+      const clock = ride.panel.querySelector(".race-time");
+      if (clock && r?.end) {
+        const sec = secondsLeft(ride);
+        const value = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+        if (clock.textContent !== value) clock.textContent = value;
       }
-      ride.panel.hidden = !allowed || (quoted(ride) && ride !== this.checkout);
-      // Put payment first; the large timers stay above it even when the page scrolls.
-      ride.panel.style.order = ride.receipt?.end ? "1" : "0";
       const together = ride.panel.querySelector('[data-action="cars"][data-count="2"]');
       if (together) together.hidden = !this.canJoin(ride);
+      const start = ride.panel.querySelector('[data-action="start"]');
+      if (start) start.disabled = Boolean(this.starting || ride.busy);
     });
-    this.clocks.hidden = running === 0;
-    document.body.classList.toggle("active", running > 0 || awaitingStart);
+    this.board.classList.toggle("compact", trackCount <= 2 && !this.grid.querySelector(".finish-confirm:not([hidden])") &&
+      Array.from(this.grid.children).every(view => view.hidden || view.classList.contains("running")));
+    this.panel.hidden = checkoutCount === 0;
+    this.board.hidden = trackCount === 0 && !this.status.textContent;
+    const ready = this.ready();
+    this.startButton.hidden = ready.length < 2;
+    this.startButton.disabled = Boolean(this.starting);
+    const label = "Spustit společně · " + ready.map(ride => ride.carLabel()).join(" + ");
+    if (this.startButton.textContent !== label) this.startButton.textContent = label;
+    document.body.classList.toggle("active", trackCount > 0);
   }
 
   async begin() {

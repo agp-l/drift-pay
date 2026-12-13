@@ -11,7 +11,7 @@ if ("serviceWorker" in navigator) {
 }
 
 const panel = document.querySelector("#panel");
-import("./js/two-car-terminal.js?v=3")
+import("./js/two-car-terminal.js?v=4")
   .then(({ TwoCarTerminal }) => {
     const terminal = new TwoCarTerminal(panel, document.querySelector("#model-name"));
     return terminal.begin();

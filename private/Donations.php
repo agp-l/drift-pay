@@ -89,6 +89,51 @@ final class Donations
             'movement'=>null,'ends_at'=>null];
     }
 
+    private static function duration(array $row): int
+    {
+        return $row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60;
+    }
+
+    /** All confirmed riders start at the same instant, for their own paid duration. */
+    public function startRace(array $input): array
+    {
+        $tickets = $input['tickets'] ?? null;
+        if (!is_array($tickets) || count($tickets) < 2 || count($tickets) > 12) throw new InvalidArgumentException();
+        $keys = [];
+        foreach ($tickets as $ticket) {
+            if (!is_string($ticket) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $ticket)) {
+                throw new InvalidArgumentException();
+            }
+            $keys[] = hash('sha256', $ticket);
+        }
+        if (count(array_unique($keys)) !== count($keys)) throw new InvalidArgumentException();
+        sort($keys);
+        $group = hash('sha256', implode('', $keys));
+        return $this->store->transaction(static function (array &$state) use ($keys, $group) {
+            $station = null;
+            $now = time();
+            foreach ($keys as $key) {
+                $row = $state['rows'][$key] ?? null;
+                if (!$row || $row['movement'] === null ||
+                    ($row['ends_at'] !== null && ($row['start_group'] ?? null) !== $group) ||
+                    ($station !== null && $row['station'] !== $station)) throw new InvalidArgumentException();
+                $station = $row['station'];
+            }
+            $ends = [];
+            foreach ($keys as $key) {
+                $row = &$state['rows'][$key];
+                if ($row['ends_at'] === null) {
+                    $row['ends_at'] = $now + self::duration($row);
+                    $row['start_group'] = $group;
+                    $row['revision'] = ($row['revision'] ?? 0) + 1;
+                }
+                $ends[$row['vs']] = $row['ends_at'] * 1000;
+                unset($row);
+            }
+            return ['now'=>$now*1000, 'ends'=>$ends];
+        });
+    }
+
     public function handle(string $action, array $input): array
     {
         $id = $input['ticket'] ?? '';
@@ -154,7 +199,7 @@ final class Donations
             $current = ($input['revision'] ?? 0) === $revision;
             if ($action === 'start' && $current && $row['ends_at'] === null) {
                 $row['revision'] = $revision+1;
-                $row['ends_at'] = time()+($row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60);
+                $row['ends_at'] = time()+self::duration($row);
             }
             if ($row['movement'] === null && $row['requested'] && !$issue && $state['failed']) {
                 $issue = 'Výpis se nepodařilo ověřit. Zkusíme to znovu za minutu.';
@@ -167,7 +212,7 @@ final class Donations
             : null;
         return ['vs'=>$row['vs'], 'account'=>$row['account_display'], 'cars'=>$row['cars'] ?? 1, 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
             'revision'=>$row['revision'] ?? 0,
-            'rideSeconds'=>$row['remaining_seconds'] ?? $row['ride_seconds'] ?? min(self::MAX_MINUTES,(int)$row['minutes'])*60,
+            'rideSeconds'=>self::duration($row),
             'paidHalers'=>$row['paid_halers'] ?? null,
             'readyToStart'=>$row['movement'] !== null && $row['ends_at'] === null,
             'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'manualReview'=>$manualReview, 'payload'=>$payload,
