@@ -44,3 +44,7 @@ Pro změnu ceny na obrazovce QR klepněte na **Turbo Racing C66 → Nastavení c
 Na vývojovém počítači s PHP a cURL spusťte `php tests/payments.php`. Test používá dočasnou souborovou evidenci a simulovaný výpis Fio. Pokrývá také opožděnou platbu po změně ceny, opakovaný start a omezení četnosti dotazů mezi tablety.
 
 V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpracované platby zajišťuje `js/ticket-session.js` a komunikaci s PHP `js/terminal-api.js`. Na serveru páruje výpisy `private/PaymentReconciler.php`. PHP i JavaScript se nasazují přímo bez sestavování.
+
+## Dva zákazníci na jednom terminálu
+
+Obě karty aut v jedné otevřené aplikaci zobrazují stav platby nebo zbývající čas. Klepnutím na kartu zákazník otevře její QR kód. Každé auto má vlastní variabilní symbol, ruční start i konec jízdy. Přepnutí karty odpočet ani ověřování druhé platby nepřeruší. Pokud jsou obě auta volná, volba **Obě auta** vystaví společnou platbu se společným startem. Skrytá obsluha pracuje právě se zobrazenou platbou. Rozpracované jízdy se na daném prohlížeči a stanovišti obnoví po načtení.

@@ -598,3 +598,21 @@ small {
   color: var(--green);
   white-space: nowrap;
 }
+
+.car-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.car-tabs button {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 8px;
+  font: 700 16px var(--display);
+}
+.car-tabs button[aria-pressed="true"] { border-color: var(--green-dark); background: #edf7ef; }
+.car-tabs span { display: block; font: 600 12px var(--mono); }
+.ride-view:not([hidden]) { display: flex; flex-direction: column; }
+.choice:disabled { opacity: .48; cursor: default; }

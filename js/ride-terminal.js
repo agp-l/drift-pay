@@ -1,5 +1,4 @@
 import { TerminalApi } from "./terminal-api.js";
-import { TicketSession } from "./ticket-session.js";
 
 function button(action, label, style = "primary") {
   return '<button class="' + style + '" data-action="' + action + '">' + label + "</button>";
@@ -9,17 +8,15 @@ function time(seconds) {
 }
 
 export class RideTerminal {
-  constructor(panel, modelButton) {
+  constructor(panel, session, board) {
     this.panel = panel;
-    this.session = new TicketSession(new URL(location.href));
+    this.session = session;
+    this.board = board;
     this.api = new TerminalApi();
     this.receipt = null;
     this.busy = false;
     this.offset = 0;
     panel.addEventListener("click", (event) => this.handleClick(event));
-    modelButton.addEventListener("click", () => {
-      if (!this.busy && this.receipt?.payload && panel.querySelector(".qr")) this.cashForm();
-    });
   }
 
   request(action, pin, price) {
@@ -34,7 +31,7 @@ export class RideTerminal {
     });
   }
   carLabel() {
-    return this.receipt.cars === 2 ? "2 auta" : "1 auto";
+    return this.receipt.cars === 2 ? "Obě auta" : this.board.label(this);
   }
   price() {
     return new Intl.NumberFormat("cs-CZ").format(this.receipt.amount) + " Kč";
@@ -49,10 +46,6 @@ export class RideTerminal {
       '<div class="reference"><small>Variabilní symbol</small><strong>' +
       this.receipt.vs +
       "</strong></div>";
-    document.body.classList.toggle(
-      "active",
-      Boolean(this.receipt.end || this.receipt.readyToStart || this.receipt.requested),
-    );
     if (this.receipt.end) {
       this.showCountdown(ref);
     } else if (this.receipt.readyToStart) {
@@ -119,7 +112,7 @@ export class RideTerminal {
           '" aria-pressed="' +
           (this.receipt.cars === n) +
           '">' +
-          (n === 1 ? "1 auto" : "2 auta") +
+          (n === 1 ? this.board.label(this) : "Obě auta") +
           "</button>",
       )
       .join("");
@@ -170,6 +163,7 @@ export class RideTerminal {
   async run(action, pin, unitPrice) {
     if (this.busy) return;
     this.busy = true;
+    this.board.update();
     this.stopTimers();
     if (action === "check") {
       this.receipt.requested = true;
@@ -199,7 +193,7 @@ export class RideTerminal {
       }
       this.session.legacy = false;
       this.session.save();
-      this.session.clearLink();
+      if (this.session.oldKey) this.session.clearLink();
       this.offset = this.receipt.now - Date.now();
       this.show();
     } catch (error) {
@@ -212,6 +206,7 @@ export class RideTerminal {
       } else if (action === "start" && this.receipt) {
         this.show("Spojení se přerušilo. Stiskněte znovu Spustit jízdu pro ověření stavu.");
       } else {
+        this.receipt = null; // Resolve an uncertain server result before offering both cars.
         this.panel.innerHTML =
           "<h2>Platbu se nepodařilo načíst</h2><p>Po obnovení spojení můžete načtení zopakovat.</p>" +
           button("retry", "Zkusit znovu") +
@@ -221,6 +216,7 @@ export class RideTerminal {
       }
     } finally {
       this.busy = false;
+      this.board.update();
     }
   }
   begin() {
@@ -231,10 +227,10 @@ export class RideTerminal {
   }
   handleClick(event) {
     const action = event.target.closest("button")?.dataset.action;
-    if (!action || this.busy) return;
+    if (!action || this.busy || !this.board.canOperate(this)) return;
     if (action === "cars") {
       const count = Number(event.target.closest("button").dataset.count);
-      if (count === this.session.cars) return;
+      if (count === this.session.cars || (count === 2 && !this.board.canJoin(this))) return;
       this.session.cars = count;
       this.session.ticket = crypto.randomUUID();
       return this.begin();
@@ -270,7 +266,7 @@ export class RideTerminal {
     if (action === "new") {
       this.session.cars = 1;
       this.session.legacy = false;
-      this.session.clearLink();
+      if (this.session.oldKey) this.session.clearLink();
       this.session.ticket = crypto.randomUUID();
       return this.begin();
     }

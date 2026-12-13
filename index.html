@@ -9,9 +9,9 @@
     <link rel="apple-touch-icon" href="terminal-icons/terminal-180.png" />
     <link rel="manifest" href="manifest.php" />
     <title>Pojďte závodit! · Jízdní automat</title>
-    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="style.css?v=8" />
     <script defer src="qr.js"></script>
-    <script defer src="app.js?v=5"></script>
+    <script defer src="app.js?v=6"></script>
   </head>
   <body>
     <!--
@@ -60,7 +60,14 @@
             <span class="modelscale">Měřítko <b>1:76</b></span>
           </figcaption>
         </figure>
-        <section id="panel" class="panel" aria-label="Platba a odpočet"></section>
+        <section id="panel" class="panel" aria-label="Platba a odpočet">
+          <div class="car-tabs" role="group" aria-label="Vyberte auto">
+            <button type="button" aria-pressed="true">Auto 1 <span>Načítání…</span></button>
+            <button type="button" aria-pressed="false">Auto 2 <span>Načítání…</span></button>
+          </div>
+          <div class="ride-view"></div>
+          <div class="ride-view" hidden></div>
+        </section>
       </div>
     </main>
     <!--

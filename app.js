@@ -11,10 +11,10 @@ if ("serviceWorker" in navigator) {
 }
 
 const panel = document.querySelector("#panel");
-import("./js/ride-terminal.js")
-  .then(({ RideTerminal }) => {
-    const terminal = new RideTerminal(panel, document.querySelector("#model-name"));
-    terminal.begin();
+import("./js/two-car-terminal.js")
+  .then(({ TwoCarTerminal }) => {
+    const terminal = new TwoCarTerminal(panel, document.querySelector("#model-name"));
+    return terminal.begin();
   })
   .catch(() => {
     panel.textContent = "Terminál se nepodařilo načíst. Obnovte prosím stránku.";
