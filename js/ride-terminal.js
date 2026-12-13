@@ -70,12 +70,12 @@ export class RideTerminal {
       '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>Na trati</small></div>' +
       '<strong class="race-time" role="timer"></strong>' +
       '<progress class="time-bar" aria-label="Zbývající čas jízdy" max="' + this.receipt.rideSeconds + '" value="0"></progress>' +
-      button("confirm-finish", "Ukončit jízdu", "finish-ride") +
+      button("confirm-finish", "Předčasně ukončit jízdu", "finish-ride") +
       '<div class="finish-confirm" hidden><p>Ukončit jízdu před vypršením času?</p>' +
       button("finish", "Ano, ukončit", "secondary") + button("back", "Pokračovat v jízdě", "secondary") + '</div>';
     const expire = () => {
-      this.panel.innerHTML = "<h2>" + this.carLabel() + " · čas vypršel</h2><p>Vraťte prosím ovladač.</p>" +
-        button("new", "Připravit další jízdu") + ref;
+      this.panel.innerHTML = '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>čas vypršel</small></div><p>Vraťte prosím ovladač.</p>' +
+        button("new", "Ukončil jsem jízdu") + ref;
       this.board.update();
     };
     const remaining = this.receipt.end - Date.now() - this.offset;

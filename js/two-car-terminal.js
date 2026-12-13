@@ -1,4 +1,4 @@
-import { RideTerminal } from "./ride-terminal.js?v=6";
+import { RideTerminal } from "./ride-terminal.js?v=7";
 import { TicketSession } from "./ticket-session.js?v=3";
 
 import { OperatorSettings } from "./operator-settings.js";
