@@ -4,7 +4,7 @@ Samostatný automat pro platbu za jízdu s českou QR Platbou, ověřením ve Fi
 
 ## Instalace na hosting nebo XAMPP
 
-1. Stáhněte ZIP větve main z GitHubu, rozbalte ho a nahrajte **obsah složky drift-pay-main** kromě složky `archiv` do adresáře webu nebo jeho podsložky. Přeneste i skrytý soubor `private/.htaccess`.
+1. Stáhněte ZIP větve main z GitHubu, rozbalte ho a nahrajte **obsah složky drift-pay-main** kromě vývojových složek `.github` a `tests` do adresáře webu nebo jeho podsložky. Přeneste i skrytý soubor `private/.htaccess`.
 2. Zkopírujte `private/config.example.php` do `private/config.php` a vyplňte vlastní Fio token pouze pro čtení. Přijímací účet je předvyplněný.
 3. Použijte PHP 8.0 nebo novější s cURL. PHP musí mít právo vytvořit adresář `private/data` nebo do něj zapisovat, pokud jej vytvoříte přes FTP. V konfiguraci lze pomocí `data_dir` určit i cestu mimo veřejný adresář webu. Na Apache je složka `private` chráněná pomocí `.htaccess`.
 4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „QR platbu jsem odeslal“.
@@ -29,9 +29,9 @@ Bankovní klient, kontrola pohybů a tvorba českých platebních údajů pochá
 
 Na obrazovce s QR platbou zákazník zvolí **Platba v hotovosti**. Obsluha převezme zobrazenou částku a potvrdí platbu svým PINem. PIN lze zadat jako `cash_pin` v konfiguraci. Automaticky vytvořený osmimístný PIN je v souboru `cash-pin.php` v datovém adresáři.
 
-## Archiv
+## Obnovení jízdy
 
-Původní zdrojové soubory včetně osobních odkazů a ukládání kreditu jsou v `archiv/verze-s-kreditem/`. Automatické nasazení tuto složku vynechává. Současný terminál drží na tabletu pouze identifikátor právě obsluhované platby. Starší osobní odkaz umožní dokončit již zaplacenou jízdu. Nové osobní odkazy se nevydávají. Po spuštění běží čas souvisle až do konce.
+Současný terminál drží na tabletu pouze identifikátor právě obsluhované platby. Starší osobní odkaz umožní dokončit již zaplacenou jízdu. Nové osobní odkazy se nevydávají. Po spuštění běží čas souvisle až do konce.
 
 ## Závod jednoho nebo dvou aut
 

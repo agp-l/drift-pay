@@ -14,31 +14,24 @@
     <script defer src="app.js?v=14"></script>
   </head>
   <body>
-    <svg aria-hidden="true" width="0" height="0" style="position:absolute">              <defs>
-                <!-- Obrys fotografie odděluje karoserii a spoiler od bílého pozadí. -->
-                <clipPath id="car-outline">
-                  <path clip-rule="evenodd" d="M72 253 Q72 249 78 245 L78 236 91 218 95 194
-                    102 183 111 164 117 158 Q122 143 149 134 L188 121 227 111 246 95
-                    247 89 255 86 260 87 Q290 62 321 49 Q358 37 472 35 L477 32 508 26
-                    514 28 514 31 Q567 23 651 34 L672 32 Q678 31 676 39 L669 66 650 66
-                    Q638 65 632 55 L611 51 606 80 620 89 650 94 655 110 649 132 657 144
-                    656 151 660 154 656 177 661 188 660 196 636 204 Q627 239 601 238
-                    L592 235 406 275 384 269 Q369 295 338 290 L309 289 Q215 319 150 291
-                    Q84 277 72 258 Z M552 46 Q574 55 590 68 L592 48 Z"/>
-                </clipPath>
-
-              <symbol id="c66-photo" viewBox="0 0 740 335"><image href="car.webp" width="740" height="335" clip-path="url(#car-outline)" />
-              </symbol>
-              </defs></svg>
-    <!--
-    <header>
-      <nav class="wrap">
-        <strong class="wordmark"
-          ><span class="stripes" aria-hidden="true">▰▰▰</span> Pojďte závodit!</strong
-        >
-      </nav>
-    </header>
-    -->
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <defs>
+        <!-- Obrys karoserie a spoileru ořezává bílé pozadí fotografie. -->
+        <clipPath id="car-outline">
+          <path clip-rule="evenodd" d="M72 253 Q72 249 78 245 L78 236 91 218 95 194
+            102 183 111 164 117 158 Q122 143 149 134 L188 121 227 111 246 95
+            247 89 255 86 260 87 Q290 62 321 49 Q358 37 472 35 L477 32 508 26
+            514 28 514 31 Q567 23 651 34 L672 32 Q678 31 676 39 L669 66 650 66
+            Q638 65 632 55 L611 51 606 80 620 89 650 94 655 110 649 132 657 144
+            656 151 660 154 656 177 661 188 660 196 636 204 Q627 239 601 238
+            L592 235 406 275 384 269 Q369 295 338 290 L309 289 Q215 319 150 291
+            Q84 277 72 258 Z M552 46 Q574 55 590 68 L592 48 Z"/>
+        </clipPath>
+        <symbol id="c66-photo" viewBox="0 0 740 335">
+          <image href="car.webp" width="740" height="335" clip-path="url(#car-outline)" />
+        </symbol>
+      </defs>
+    </svg>
     <main class="wrap">
       <section class="intro">
         <div class="kicker"><span class="stripes" aria-hidden="true">▰▰▰</span> DRIFTOVACÍ AUTÍČKA</div>
@@ -67,7 +60,7 @@
           <div class="tariff"><small>Jedno auto</small>
             <h2>10 minut jízdy <span aria-hidden="true">·</span> <span id="sign-price" class="ride-price"></span></h2>
           </div>
-          <div id="panel" aria-label="Platby"></div>
+          <div id="panel" role="group" aria-label="Platby"></div>
           <p id="track-notice" hidden></p>
         </section>
       </div>
@@ -88,10 +81,5 @@
         <button class="secondary" type="button" data-close>Zavřít</button>
       </form>
     </dialog>
-    <!--
-    <footer class="wrap">
-      <span><i class="flag" aria-hidden="true"></i> Pojďte závodit!</span>
-    </footer>
-    -->
   </body>
 </html>
