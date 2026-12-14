@@ -16,7 +16,9 @@ import("./js/two-car-terminal.js?v=8")
     const response = await fetch("api.php?action=config", {cache: "no-store"});
     if (!response.ok) throw new Error("config");
     const settings = await response.json();
-    const terminal = new TwoCarTerminal(panel, document.querySelector("#model-name"), settings);
+    const modelButton = document.querySelector("#model-name");
+    const terminal = new TwoCarTerminal(panel, modelButton, settings);
+    document.querySelector("#operator-shortcut").addEventListener("click", () => modelButton.click());
     return terminal.begin();
   })
   .catch(() => {

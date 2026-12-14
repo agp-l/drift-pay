@@ -99,6 +99,10 @@ small {
   letter-spacing: 0.13em;
 }
 .kicker {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -628,6 +632,8 @@ small {
 #race-start { width: auto; margin: 10px auto 0; }
 #race-status:empty, .race-board [role="status"]:empty { display: none; }
 @media (max-width: 680px), (max-height: 520px) and (hover: none) {
+  .active .vehicle { display: none; }
+  .active .layout { grid-template-columns: 1fr; }
   #race-clocks { grid-template-columns: 1fr; }
   #race-clocks .ride-view { padding: 12px 14px; }
   .stage { height: clamp(125px, 23svh, 180px); }
