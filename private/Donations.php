@@ -7,6 +7,7 @@ use SimpleStore\Checkout\FioTransferMatcher;
 
 require_once __DIR__.'/PaymentReconciler.php';
 
+/** Issues ride tickets and applies payment and ride transitions under the store lock. */
 final class Donations
 {
     public const OFFER_MINUTES = 10;
@@ -88,6 +89,7 @@ final class Donations
         if ($cars * $this->unitPrice($state) > 9999999) throw new InvalidArgumentException();
         if ($slots !== null) {
             if (!is_array($slots) || count($slots) !== $cars) throw new InvalidArgumentException();
+            if (array_keys($slots) !== range(0, $cars - 1)) throw new InvalidArgumentException();
             foreach ($slots as $slot) {
                 if (!is_int($slot) || $slot < 1 || $slot > $capacity) throw new InvalidArgumentException();
             }
@@ -114,13 +116,7 @@ final class Donations
     {
         $tickets = $input['tickets'] ?? null;
         if (!is_array($tickets) || count($tickets) < 2 || count($tickets) > 12) throw new InvalidArgumentException();
-        $keys = [];
-        foreach ($tickets as $ticket) {
-            if (!is_string($ticket) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $ticket)) {
-                throw new InvalidArgumentException();
-            }
-            $keys[] = hash('sha256', $ticket);
-        }
+        $keys = array_map([self::class, 'ticketKey'], $tickets);
         if (count(array_unique($keys)) !== count($keys)) throw new InvalidArgumentException();
         sort($keys);
         $group = hash('sha256', implode('', $keys));
@@ -151,12 +147,8 @@ final class Donations
 
     public function handle(string $action, array $input): array
     {
-        $id = $input['ticket'] ?? '';
-        if (!is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $id)) {
-            throw new InvalidArgumentException();
-        }
+        $ticket = self::ticketKey($input['ticket'] ?? null);
         if ($action === 'cash') $this->authorizeOperator($input['pin'] ?? null);
-        $ticket = hash('sha256', $id);
         $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Prague'));
         $day = $today->format('Y-m-d');
         $since = $today->modify('-7 days')->format('Y-m-d');
@@ -221,17 +213,43 @@ final class Donations
             }
             return $row;
         });
+        return $this->receipt($row, $issue, $manualReview);
+    }
+
+    private static function ticketKey(mixed $id): string
+    {
+        if (!is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D', $id)) {
+            throw new InvalidArgumentException();
+        }
+        return hash('sha256', $id);
+    }
+
+    /** Rebuild the public receipt from persisted state, also on retries and page reloads. */
+    private function receipt(array $row, string $issue, bool $manualReview): array
+    {
         $amount = (int)$row['amount'];
         $payload = !$issue && !$row['requested'] && $row['movement'] === null
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
             : null;
-        return ['vs'=>$row['vs'], 'account'=>$row['account_display'], 'cars'=>$row['cars'] ?? 1, 'slots'=>$row['slots'] ?? null, 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
+        return [
+            'vs'=>$row['vs'],
+            'account'=>$row['account_display'],
+            'cars'=>$row['cars'] ?? 1,
+            'slots'=>$row['slots'] ?? null,
+            'note'=>$row['note'],
+            'amount'=>$amount,
+            'minutes'=>(int)$row['minutes'],
             'revision'=>$row['revision'] ?? 0,
             'rideSeconds'=>self::duration($row),
             'paidHalers'=>$row['paid_halers'] ?? null,
             'readyToStart'=>$row['movement'] !== null && $row['ends_at'] === null,
-            'requested'=>(bool)$row['requested'], 'issue'=>$issue, 'manualReview'=>$manualReview, 'payload'=>$payload,
-            'end'=>$row['ends_at'] === null ? null : ((int)$row['ends_at'])*1000, 'now'=>time()*1000];
+            'requested'=>(bool)$row['requested'],
+            'issue'=>$issue,
+            'manualReview'=>$manualReview,
+            'payload'=>$payload,
+            'end'=>$row['ends_at'] === null ? null : ((int)$row['ends_at'])*1000,
+            'now'=>time()*1000,
+        ];
     }
 
 }

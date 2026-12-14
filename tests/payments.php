@@ -45,6 +45,10 @@ try {
         verify($groupQuote['amount'] === 50*$count && $groupQuote['slots'] === $request['slots'], 'Group amount and slots');
         verify($service->handle('resume',$request)['slots'] === $request['slots'], 'Restored group');
     }
+    try {
+        $service->handle('create', $input + ['slots'=>['first'=>1, 'second'=>2]]);
+        throw new RuntimeException('Slot map accepted instead of a list');
+    } catch (InvalidArgumentException $expected) {}
     $quote = $service->handle('create', $input);
     verify($quote['amount'] === 100 && $calls === 0, 'Two-car quote');
     $service->setPrice(['price'=>75, 'pin'=>'test']);
@@ -67,13 +71,26 @@ try {
     verify($paid['readyToStart'] && $paid['rideSeconds'] === 300 && $paid['end'] === null, 'Delayed partial payment at original tariff');
     $second = ['ticket'=>'00000000-0000-0000-0000-000000000002', 'station'=>1, 'cars'=>1];
     $service->handle('create', $second);
+    foreach (['start', 'finish'] as $action) {
+        try {
+            $service->handle($action, $second);
+            throw new RuntimeException("Unpaid ride accepted ".$action);
+        } catch (InvalidArgumentException $expected) {}
+    }
+    try {
+        $service->handle('cash', $second + ['pin'=>'incorrect']);
+        throw new RuntimeException('Invalid operator PIN accepted');
+    } catch (DomainException $expected) {}
+    verify(!$service->handle('resume', $second)['readyToStart'], 'Rejected cash leaves ticket unpaid');
     $group = ['tickets'=>[$input['ticket'], $second['ticket']]];
     try {
         $service->startRace($group);
         throw new RuntimeException('An unpaid rider was allowed to start');
     } catch (InvalidArgumentException $expected) {}
     verify($service->handle('resume', $input)['readyToStart'], 'No partial start');
-    $service->handle('cash', $second + ['pin'=>'test']);
+    $cash = $service->handle('cash', $second + ['pin'=>'test']);
+    $retried = $service->handle('cash', $second + ['pin'=>'test']);
+    verify($retried['vs'] === $cash['vs'] && $retried['end'] === null && $retried['readyToStart'], 'Cash retry before start');
     $race = $service->startRace($group);
     $firstRide = $service->handle('resume', $input);
     $secondRide = $service->handle('resume', $second);

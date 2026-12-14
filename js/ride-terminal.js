@@ -19,7 +19,7 @@ export class RideTerminal {
     panel.addEventListener("click", (event) => this.handleClick(event));
   }
 
-  request(action, pin, price) {
+  request(action, pin) {
     const { ticket, station, cars } = this.session;
     return this.api.send(action, {
       ticket,
@@ -27,7 +27,6 @@ export class RideTerminal {
       cars,
       slots: this.session.slots,
       pin,
-      price,
       revision: this.receipt?.revision ?? 0,
     });
   }
@@ -50,7 +49,7 @@ export class RideTerminal {
     if (this.receipt.end) {
       this.showCountdown(ref);
     } else if (this.receipt.readyToStart) {
-      this.showStart(ref);
+      this.showStart();
     } else if (this.receipt.payload && !this.receipt.requested) {
       this.showQuote();
     } else {
@@ -84,12 +83,11 @@ export class RideTerminal {
     else this.clock = setTimeout(expire, remaining);
   }
 
-  showStart(ref) {
+  showStart() {
     this.panel.innerHTML =
       '<div class="race-heading"><span class="race-name">' + this.carLabel() + '</span><small>Zaplaceno</small></div>' +
       '<p>Máte ovladač? Čas jízdy <b>' + time(this.receipt.rideSeconds) + '</b>.</p>' +
       button("start", "Spustit jízdu") + '<p role="status"></p>';
-
   }
 
   showQuote() {
@@ -119,6 +117,7 @@ export class RideTerminal {
 
   cashForm(message = "", staff = true) {
     this.stopTimers();
+    this.staffCashForm = staff;
     this.panel.innerHTML =
       (staff ? "<h2>Obsluha</h2><p>" : "<h2>Platba v hotovosti</h2><p>Předejte hotovost obsluze.</p><p>") +
       this.carLabel() +
@@ -147,14 +146,12 @@ export class RideTerminal {
     try {
       this.receipt = await this.request(action, pin);
       if (action === "finish" && this.session.slot <= this.board.capacity) {
-        this.session.ticket = crypto.randomUUID();
-        this.session.restoreSelection({cars: 1});
-        this.session.save();
+        this.session.newTicket();
         this.receipt = await this.request("create");
       }
       this.session.restoreSelection(this.receipt);
       if (this.session.legacy && this.receipt.payload && this.receipt.minutes !== 10) {
-        this.session.ticket = crypto.randomUUID();
+        this.session.newTicket(this.session.slots);
         this.receipt = await this.request("create");
       }
       this.session.legacy = false;
@@ -163,8 +160,11 @@ export class RideTerminal {
       this.offset = this.receipt.now - Date.now();
       this.show();
     } catch (error) {
-      if (action === "cash" && error.message === "403") {
-        this.cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.", Boolean(this.panel.querySelector('[data-action="price-form"]')));
+      if (action === "resume" && error.message === "404" && this.session.slot > this.board.capacity) {
+        this.session.forget();
+        this.retiredEmpty = true;
+      } else if (action === "cash" && error.message === "403") {
+        this.cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.", this.staffCashForm);
       } else if (action === "check" && this.receipt) {
         this.show("Spojení se nezdařilo. Ověření stejné platby zopakujeme za minutu.");
       } else if (action === "start" && this.receipt) {
@@ -187,7 +187,9 @@ export class RideTerminal {
     this.receipt = null;
     if (!this.session.legacy) this.session.save();
     this.panel.innerHTML = "<h2>Připravujeme QR platbu…</h2>";
-    return this.run(this.session.legacy ? "resume" : "create");
+    // Removed cars may finish an existing ticket, including after a lost response.
+    const resumeOnly = this.session.legacy || this.session.slot > this.board.capacity;
+    return this.run(resumeOnly ? "resume" : "create");
   }
   handleClick(event) {
     const action = event.target.closest("button")?.dataset.action;
@@ -196,8 +198,7 @@ export class RideTerminal {
       const count = Number(event.target.closest("button").dataset.count);
       const slots = this.board.selectableSlots(this);
       if (!Number.isInteger(count) || count < 1 || count > slots.length || count === this.session.cars) return;
-      this.session.restoreSelection({cars: count, slots: slots.slice(0, count)});
-      this.session.ticket = crypto.randomUUID();
+      this.session.newTicket(slots.slice(0, count));
       return this.begin();
     }
     if (action === "confirm-finish") {
@@ -220,10 +221,14 @@ export class RideTerminal {
       return;
     }
     if (action === "new") {
-      this.session.restoreSelection({cars: 1});
-      this.session.legacy = false;
+      if (this.session.slot > this.board.capacity) {
+        this.session.forget();
+        this.retiredEmpty = true;
+        this.board.update();
+        return;
+      }
       if (this.session.oldKey) this.session.clearLink();
-      this.session.ticket = crypto.randomUUID();
+      this.session.newTicket();
       return this.begin();
     }
     if (action === "cash") {

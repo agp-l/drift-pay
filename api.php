@@ -33,7 +33,10 @@ try {
     if (!in_array($action, ['create','check','resume','start','cash','finish','price','raceStart'],true)) reply(404);
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') reply(405);
     if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') reply(415);
-    $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);
+    $body = file_get_contents('php://input', false, null, 0, 2049);
+    if ($body === false) reply(400);
+    if (strlen($body) > 2048) reply(413);
+    $input = json_decode($body, true);
     if (!is_array($input)) reply(400);
     if ($action === 'raceStart') reply(200,$service->startRace($input));
     if ($action === 'price') reply(200,$service->setPrice($input));

@@ -5,7 +5,7 @@ namespace SimpleStore\Checkout;
 
 use RuntimeException;
 
-/** Exact CZK, account and variable-symbol checks before changing an order. */
+/** Exact CZK, account and variable-symbol checks before crediting a ride. */
 final class FioTransferMatcher
 {
     public static function account(array $info, string $expected): string
@@ -35,13 +35,6 @@ final class FioTransferMatcher
         return $expectedKey;
     }
 
-    public static function movement(array $row): ?array
-    {
-        $credit = self::credit($row);
-        if ($credit === null || $credit['halers'] % 100 !== 0) return null;
-        return ['id'=>$credit['id'], 'vs'=>$credit['vs'], 'amount'=>intdiv($credit['halers'],100)];
-    }
-
     /** Positive CZK credit in integer halers for proportional ride times. */
     public static function credit(array $row): ?array
     {
@@ -59,18 +52,6 @@ final class FioTransferMatcher
         $halers = (int)$parts[1]*100 + (int)str_pad($parts[2] ?? '', 2, '0');
         if ($halers < 1) return null;
         return ['id'=>(string)$id, 'vs'=>(string)$vs, 'halers'=>$halers];
-    }
-
-    public static function matchesOrder(array $order, array $movement, string $account): bool
-    {
-        if (($order['payment_method'] ?? '') !== 'bank_transfer' ||
-            ($order['payment_status'] ?? '') !== 'pending' ||
-            ($order['status'] ?? '') !== 'new' ||
-            (string) ($order['variable_symbol'] ?? '') !== $movement['vs'] ||
-            (int) ($order['total_czk'] ?? 0) !== $movement['amount']) return false;
-        $details = json_decode((string) ($order['payment_details_json'] ?? ''), true);
-        return is_array($details) && isset($details['account_display']) &&
-            self::canonicalAccount((string) $details['account_display']) === $account;
     }
 
     private static function value(array $row, int $column): mixed

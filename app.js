@@ -11,7 +11,7 @@ if ("serviceWorker" in navigator) {
 }
 
 const panel = document.querySelector("#panel");
-import("./js/two-car-terminal.js?v=8")
+import("./js/two-car-terminal.js?v=9")
   .then(async ({ TwoCarTerminal }) => {
     const response = await fetch("api.php?action=config", {cache: "no-store"});
     if (!response.ok) throw new Error("config");

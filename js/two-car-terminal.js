@@ -1,5 +1,5 @@
-import { RideTerminal } from "./ride-terminal.js?v=8";
-import { TicketSession } from "./ticket-session.js?v=4";
+import { RideTerminal } from "./ride-terminal.js?v=9";
+import { TicketSession } from "./ticket-session.js?v=5";
 
 import { OperatorSettings } from "./operator-settings.js";
 
@@ -14,7 +14,7 @@ function available(ride) {
 }
 
 export class TwoCarTerminal {
-  constructor(panel, modelButton, settings) {
+  constructor(panel, operatorButton, settings) {
     this.panel = panel;
     this.grid = document.querySelector("#race-clocks");
     this.board = this.grid.parentElement;
@@ -40,7 +40,7 @@ export class TwoCarTerminal {
       return new RideTerminal(view, new TicketSession(new URL(location.href), i + 1), this);
     });
     this.checkout = this.rides[0];
-    modelButton.addEventListener("click", () => {
+    operatorButton.addEventListener("click", () => {
       const current = this.checkout;
       if (current && !current.panel.hidden && !current.busy && current.panel.querySelector(".qr")) current.cashForm();
       else this.settingsDialog.open();
@@ -51,17 +51,12 @@ export class TwoCarTerminal {
     this.rides.forEach((ride, index) => {
       if (ride.busy || !quoted(ride)) return;
       if (index >= updated.capacity) {
-        try {
-          localStorage.removeItem(ride.session.key);
-          localStorage.removeItem(ride.session.key + "-selection");
-        } catch {}
+        ride.session.forget();
         return;
       }
       const invalidGroup = ride.session.slots.some(slot => slot > updated.capacity);
       if (updated.price !== this.settings.price || invalidGroup) {
-        ride.session.ticket = crypto.randomUUID();
-        if (invalidGroup) ride.session.restoreSelection({cars: 1});
-        ride.session.save();
+        ride.session.newTicket(invalidGroup ? [ride.session.slot] : ride.session.slots);
       }
     });
   }
@@ -114,6 +109,30 @@ export class TwoCarTerminal {
     }
   }
 
+  // Keep the existing controls in the DOM while the clock ticks or a PIN is being entered.
+  updateControls(ride) {
+    const r = ride.receipt;
+    ride.panel.classList.toggle("running", Boolean(r?.end && secondsLeft(ride)));
+    const clock = ride.panel.querySelector(".race-time");
+    if (clock && r?.end) {
+      const sec = secondsLeft(ride);
+      const value = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      if (clock.textContent !== value) {
+        clock.textContent = value;
+        ride.panel.querySelector("progress").value = Math.min(sec, r.rideSeconds);
+      }
+    }
+    const picker = ride.panel.querySelector(".count-picker");
+    if (picker) {
+      const limit = this.selectableSlots(ride).length;
+      picker.querySelectorAll("button").forEach(button => {
+        button.disabled = ride.busy || Number(button.dataset.count) > limit;
+      });
+    }
+    const start = ride.panel.querySelector('[data-action="start"]');
+    if (start) start.disabled = Boolean(this.starting || ride.busy);
+  }
+
   update() {
     const eligible = this.rides.filter((ride, index) =>
       !ride.retiredEmpty && (index < this.capacity || !available(ride)) && !this.reservedByOther(ride));
@@ -129,25 +148,7 @@ export class TwoCarTerminal {
       ride.panel.hidden = !eligible.includes(ride) || (quoted(ride) && ride !== this.checkout);
       if (ride.panel.hidden) return;
       if (onTrack) trackCount++; else checkoutCount++;
-      ride.panel.classList.toggle("running", Boolean(r?.end && secondsLeft(ride)));
-      const clock = ride.panel.querySelector(".race-time");
-      if (clock && r?.end) {
-        const sec = secondsLeft(ride);
-        const value = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
-        if (clock.textContent !== value) {
-          clock.textContent = value;
-          ride.panel.querySelector("progress").value = Math.min(sec, r.rideSeconds);
-        }
-      }
-      const picker = ride.panel.querySelector(".count-picker");
-      if (picker) {
-        const limit = this.selectableSlots(ride).length;
-        picker.querySelectorAll("button").forEach(button => {
-          button.disabled = ride.busy || Number(button.dataset.count) > limit;
-        });
-      }
-      const start = ride.panel.querySelector('[data-action="start"]');
-      if (start) start.disabled = Boolean(this.starting || ride.busy);
+      this.updateControls(ride);
     });
     this.panel.hidden = checkoutCount === 0;
     this.notice.hidden = !this.panel.hidden;
@@ -175,8 +176,7 @@ export class TwoCarTerminal {
       } else {
         await ride.begin();
         if (quoted(ride) && ride.session.slots.some(slot => slot > this.capacity)) {
-          ride.session.ticket = crypto.randomUUID();
-          ride.session.restoreSelection({cars: 1});
+          ride.session.newTicket();
           await ride.begin();
         }
       }
