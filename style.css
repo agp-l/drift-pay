@@ -522,7 +522,7 @@ small {
   width: min(190px, 65%);
 }
 
-#model-name {
+#operator-shortcut {
   font: inherit;
   letter-spacing: inherit;
   background: transparent;

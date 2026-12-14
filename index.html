@@ -9,9 +9,9 @@
     <link rel="apple-touch-icon" href="terminal-icons/terminal-180.png" />
     <link rel="manifest" href="manifest.php" />
     <title>Pojďte závodit! · Jízdní automat</title>
-    <link rel="stylesheet" href="style.css?v=15" />
+    <link rel="stylesheet" href="style.css?v=16" />
     <script defer src="qr.js"></script>
-    <script defer src="app.js?v=13"></script>
+    <script defer src="app.js?v=14"></script>
   </head>
   <body>
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">              <defs>
@@ -41,8 +41,8 @@
     -->
     <main class="wrap">
       <section class="intro">
-        <button type="button" class="kicker" id="operator-shortcut" aria-label="Driftovací autíčka – obsluha"><span class="stripes" aria-hidden="true">▰▰▰</span> DRIFTOVACÍ AUTÍČKA</button>
-        <h1>Pojďte <em>závodit!</em></h1>
+        <div class="kicker"><span class="stripes" aria-hidden="true">▰▰▰</span> DRIFTOVACÍ AUTÍČKA</div>
+        <h1><button type="button" id="operator-shortcut">Pojďme <em>závodit!</em></button></h1>
       </section>
       <div class="layout">
         <figure class="vehicle">
@@ -57,7 +57,7 @@
           <figcaption>
             <div>
               <small>MODEL AUTA</small>
-              <h2><button type="button" id="model-name">Turbo Racing C66</button></h2>
+              <h2 id="model-name">Turbo Racing C66</h2>
               <p class="shop-price">Cena autíčka v obchodě: 3000 Kč</p>
             </div>
             <span class="modelscale">Měřítko <b>1:76</b></span>
