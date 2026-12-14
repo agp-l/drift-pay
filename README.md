@@ -27,7 +27,7 @@ Bankovní klient, kontrola pohybů a tvorba českých platebních údajů pochá
 
 ## Hotovost
 
-Na obrazovce s QR platbou klepněte na **Pojďme závodit!**, zadejte PIN obsluhy a potvrďte přijetí hotovosti za 10 minut. PIN lze zadat jako `cash_pin` v konfiguraci. Automaticky vytvořený osmimístný PIN je v souboru `cash-pin.php` v datovém adresáři.
+Na obrazovce s QR platbou zákazník zvolí **Platba v hotovosti**. Obsluha převezme zobrazenou částku a potvrdí platbu svým PINem. PIN lze zadat jako `cash_pin` v konfiguraci. Automaticky vytvořený osmimístný PIN je v souboru `cash-pin.php` v datovém adresáři.
 
 ## Archiv
 

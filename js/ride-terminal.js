@@ -105,6 +105,7 @@ export class RideTerminal {
           '" aria-pressed="' + (n === this.session.cars) + '">' + n + '</button>';
       }).join("") + '</div>' +
       button("check", "Platbu jsem odeslal") +
+      button("cash-form", "Platba v hotovosti", "secondary") +
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>' +
       this.price() +
       "</dd><dt>Variabilní symbol</dt><dd>" +
@@ -116,10 +117,10 @@ export class RideTerminal {
       encodeURIComponent(window.miniAutoQR(this.receipt.payload));
   }
 
-  cashForm(message = "") {
+  cashForm(message = "", staff = true) {
     this.stopTimers();
     this.panel.innerHTML =
-      "<h2>Obsluha</h2><p>" +
+      (staff ? "<h2>Obsluha</h2><p>" : "<h2>Platba v hotovosti</h2><p>Předejte hotovost obsluze.</p><p>") +
       this.carLabel() +
       " · " +
       this.receipt.minutes +
@@ -127,7 +128,7 @@ export class RideTerminal {
       this.price() +
       '</p><label>PIN obsluhy<input class="cash-pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="status"></p>' +
       button("cash", "Potvrdit hotovost") +
-      button("price-form", "Cena a počet aut", "secondary") +
+      (staff ? button("price-form", "Cena a počet aut", "secondary") : "") +
       button("back", "Zpět", "secondary");
     this.panel.querySelector('[role="status"]').textContent = message;
     this.panel.querySelector("input").focus();
@@ -163,7 +164,7 @@ export class RideTerminal {
       this.show();
     } catch (error) {
       if (action === "cash" && error.message === "403") {
-        this.cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.");
+        this.cashForm("PIN nebyl přijat. Po pěti chybných pokusech vyčkejte pět minut.", Boolean(this.panel.querySelector('[data-action="price-form"]')));
       } else if (action === "check" && this.receipt) {
         this.show("Spojení se nezdařilo. Ověření stejné platby zopakujeme za minutu.");
       } else if (action === "start" && this.receipt) {
@@ -204,6 +205,7 @@ export class RideTerminal {
       this.panel.querySelector(".finish-confirm").hidden = false;
       return;
     }
+    if (action === "cash-form") return this.cashForm("", false);
     if (action === "price-form") return this.board.settingsDialog.open();
     if (action === "back") return this.show();
     if (action === "retry") return this.begin();
