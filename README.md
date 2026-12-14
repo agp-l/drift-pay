@@ -7,7 +7,7 @@ Samostatný automat pro platbu za jízdu s českou QR Platbou, ověřením ve Fi
 1. Stáhněte ZIP větve main z GitHubu, rozbalte ho a nahrajte **obsah složky drift-pay-main** kromě složky `archiv` do adresáře webu nebo jeho podsložky. Přeneste i skrytý soubor `private/.htaccess`.
 2. Zkopírujte `private/config.example.php` do `private/config.php` a vyplňte vlastní Fio token pouze pro čtení. Přijímací účet je předvyplněný.
 3. Použijte PHP 8.0 nebo novější s cURL. PHP musí mít právo vytvořit adresář `private/data` nebo do něj zapisovat, pokud jej vytvoříte přes FTP. V konfiguraci lze pomocí `data_dir` určit i cestu mimo veřejný adresář webu. Na Apache je složka `private` chráněná pomocí `.htaccess`.
-4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „Platbu jsem odeslal“.
+4. První tablet otevře web přes HTTPS s `?auto=1`, druhý s `?auto=2`. V XAMPP lze použít i localhost. Odpověď `ready: true` z `api.php?action=config` ověřuje konfiguraci a dostupnost evidence. Spojení s Fio se kontroluje po stisku „QR platbu jsem odeslal“.
 
 ## Evidence a zálohování
 
@@ -37,7 +37,7 @@ Původní zdrojové soubory včetně osobních odkazů a ukládání kreditu jso
 
 Volba **2 auta** vystaví společný QR kód za dvojnásobnou cenu. Obě auta mají jeden společný start a odpočet na platebním tabletu. Čas se vypočítá z poměru přijaté a vystavené částky s maximem 15 minut. Rozbalením **Údaje pro ruční převod** zákazník zobrazí účet, částku a VS. Během odpočtu lze potvrdit **Ukončit jízdu** a připravit stanoviště pro dalšího zákazníka.
 
-Pro změnu ceny na obrazovce QR klepněte na **Pojďme závodit! → Cena a počet aut**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.
+Pro změnu ceny na obrazovce QR klepněte na **Pojďte si zazávodit! → Cena a počet aut**, zadejte cenu za 10 minut pro jedno auto a PIN obsluhy. Cena se uloží do sdílené souborové evidence a použije se při vystavení každé nové platby.
 
 ## Kontrola změn
 
@@ -49,4 +49,4 @@ V prohlížeči řídí průběh jízdy `js/ride-terminal.js`. Uchování rozpra
 
 Každá samostatná platba má vlastní QR, VS a zaplacenou délku jízdy. Jakmile zákazník odešle první platbu, může další platit u stejného terminálu. Po potvrzení plateb lze zvolit start jednotlivého auta nebo společný start všech připravených jízd. Server spustí celou skupinu v jedné transakci se shodným okamžikem startu. Každé auto si ponechá svou zaplacenou dobu. Ukončení samostatné jízdy se potvrzuje přímo u její časomíry.
 
-Výchozí kapacita jsou dvě auta. Klepnutím na **Pojďme závodit! → Cena a počet aut** otevřete nastavení chráněné PINem. Zvolte 1 až 12 aut a cenu jedné desetiminutové jízdy. Při obsazení všech aut otevře hlavní nadpis přímo nastavení. Sdílená konfigurace se na ostatních terminálech načte při obnovení stránky. Již zaplacené jízdy mohou doběhnout také po snížení počtu aut. Pod QR kódem je volba **Počet aut**. Výchozí volba je jedno auto. Společná platba rezervuje zvolený počet volných aut a částka odpovídá jejich počtu. Zbývající auta mohou mít vlastní samostatné zákazníky.  Jedna aplikace na jednom terminálu spravuje svůj vlastní park aut.
+Výchozí kapacita jsou dvě auta. Klepnutím na **Pojďte si zazávodit! → Cena a počet aut** otevřete nastavení chráněné PINem. Zvolte 1 až 12 aut a cenu jedné desetiminutové jízdy. Při obsazení všech aut otevře hlavní nadpis přímo nastavení. Sdílená konfigurace se na ostatních terminálech načte při obnovení stránky. Již zaplacené jízdy mohou doběhnout také po snížení počtu aut. Pod QR kódem je volba **Počet aut**. Výchozí volba je jedno auto. Společná platba rezervuje zvolený počet volných aut a částka odpovídá jejich počtu. Zbývající auta mohou mít vlastní samostatné zákazníky.  Jedna aplikace na jednom terminálu spravuje svůj vlastní park aut.

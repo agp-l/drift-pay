@@ -95,7 +95,7 @@ export class RideTerminal {
   showQuote() {
     const joint = this.receipt.cars > 1;
     this.panel.innerHTML =
-      '<div class="quote-heading">' + (joint ? "Společná platba · " : "Platba · ") + this.carLabel() +
+      '<div class="quote-heading">' + (joint ? "Společná platba QR kódem · " : "Platba QR kódem · ") + this.carLabel() +
       (joint || this.receipt.amount !== this.board.settings.price ? ' · <b>' + this.price() + '</b>' : '') + '</div>' +
       '<img class="qr" alt="QR kód pro platbu za jízdu">' +
       '<div class="count-picker" role="group" aria-label="Počet aut"><span>Počet aut</span>' +
@@ -104,7 +104,7 @@ export class RideTerminal {
         return '<button type="button" data-action="cars" data-count="' + n +
           '" aria-pressed="' + (n === this.session.cars) + '">' + n + '</button>';
       }).join("") + '</div>' +
-      button("check", "Platbu jsem odeslal") +
+      button("check", "QR platbu jsem odeslal") +
       button("cash-form", "Platba v hotovosti", "secondary") +
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>' +
       this.price() +
