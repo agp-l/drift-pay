@@ -603,7 +603,7 @@ small {
 .tariff small { color: var(--ink); }
 .quote-heading { font-weight: 600; margin: 10px 0 4px; }
 #panel .ride-view:not([hidden]) ~ .ride-view:not([hidden]) { margin-top: 16px; }
-.payment-switch, .finish-ride {
+.finish-ride {
   align-self: flex-start; background: white; border: 2px solid var(--green);
   color: var(--ink); border-radius: 9px; font: 600 14px Inter,sans-serif; padding: 8px 14px;
 }
@@ -637,3 +637,10 @@ small {
 #operator-settings::backdrop { background: rgb(15 31 20 / 50%); }
 #operator-settings label { display: block; margin-top: 12px; }
 #operator-settings [role="status"]:empty { display: none; }
+
+
+.count-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.count-picker span { margin-right: 4px; font-weight: 600; }
+.count-picker button { min-width: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; font: 600 16px var(--mono); }
+.count-picker button[aria-pressed="true"] { border-color: var(--green); background: var(--green); }
+.count-picker button:disabled { opacity: .4; }

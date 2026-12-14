@@ -82,14 +82,24 @@ final class Donations
         $station = $input['station'] ?? null;
         $minutes = self::OFFER_MINUTES;
         $cars = $input['cars'] ?? 1;
-        if (!in_array($cars, [1, 2], true)) throw new InvalidArgumentException();
+        $capacity = $state['capacity'] ?? 2;
+        if (!is_int($cars) || $cars < 1 || $cars > $capacity) throw new InvalidArgumentException();
+        $slots = $input['slots'] ?? null;
+        if ($cars * $this->unitPrice($state) > 9999999) throw new InvalidArgumentException();
+        if ($slots !== null) {
+            if (!is_array($slots) || count($slots) !== $cars) throw new InvalidArgumentException();
+            foreach ($slots as $slot) {
+                if (!is_int($slot) || $slot < 1 || $slot > $capacity) throw new InvalidArgumentException();
+            }
+            if (count(array_unique($slots)) !== $cars) throw new InvalidArgumentException();
+        } elseif ($cars > 2) throw new InvalidArgumentException();
         if (!is_int($station) || $station < 1 || $station > 9999) throw new InvalidArgumentException();
         $used = array_column($state['rows'], 'vs');
         do {
             $vs = (string)random_int(1,9) . str_pad((string)random_int(0,999999999),9,'0',STR_PAD_LEFT);
         } while (in_array($vs, $used, true));
         return ['vs'=>$vs,'station'=>$station,'minutes'=>$minutes,
-            'cars'=>$cars,'amount'=>$this->unitPrice($state)*$cars,'account_display'=>$this->config['fio_account'],
+            'cars'=>$cars,'slots'=>$slots,'amount'=>$this->unitPrice($state)*$cars,'account_display'=>$this->config['fio_account'],
             'note'=>'DAR MINI AUTO '.$vs,'created_day'=>$day,'requested'=>false,
             'movement'=>null,'ends_at'=>null];
     }
@@ -215,7 +225,7 @@ final class Donations
         $payload = !$issue && !$row['requested'] && $row['movement'] === null
             ? BankTransferPayment::qrPayloadForAccount($row['account_display'],$amount,$row['vs']).'*MSG:'.$row['note']
             : null;
-        return ['vs'=>$row['vs'], 'account'=>$row['account_display'], 'cars'=>$row['cars'] ?? 1, 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
+        return ['vs'=>$row['vs'], 'account'=>$row['account_display'], 'cars'=>$row['cars'] ?? 1, 'slots'=>$row['slots'] ?? null, 'note'=>$row['note'], 'amount'=>$amount, 'minutes'=>(int)$row['minutes'],
             'revision'=>$row['revision'] ?? 0,
             'rideSeconds'=>self::duration($row),
             'paidHalers'=>$row['paid_halers'] ?? null,

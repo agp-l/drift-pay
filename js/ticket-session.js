@@ -7,7 +7,9 @@ export class TicketSession {
     this.station = Number.isInteger(id) && id >= 1 && id <= 9999 ? id : 1;
     this.key = "mini-auto-terminal-" + this.station + (slot === 1 ? "" : slot === 2 ? "-second" : "-car-" + slot);
     this.oldKey = slot === 1 ? "mini-auto-dar-" + this.station : null;
+    this.slot = slot;
     this.cars = 1;
+    this.slots = [slot];
     this.legacy = false;
 
     const linked = new URLSearchParams(url.hash.slice(1)).get("k");
@@ -20,7 +22,7 @@ export class TicketSession {
       this.ticket = localStorage.getItem(this.key);
       if (validTicket.test(this.ticket)) {
         const saved = JSON.parse(localStorage.getItem(this.key + "-selection"));
-        if (saved?.ticket === this.ticket && saved.cars === 2) this.cars = 2;
+        if (saved?.ticket === this.ticket) this.restoreSelection(saved);
       } else if (this.oldKey) {
         this.ticket = JSON.parse(localStorage.getItem(this.oldKey))?.ticket;
         this.legacy = validTicket.test(this.ticket);
@@ -31,12 +33,19 @@ export class TicketSession {
     if (!validTicket.test(this.ticket)) this.ticket = crypto.randomUUID();
   }
 
+  restoreSelection(selection) {
+    this.cars = selection.cars;
+    this.slots = Array.isArray(selection.slots) && selection.slots.length === this.cars
+      ? selection.slots
+      : this.cars === 2 ? [this.slot, ((this.slot - 1) ^ 1) + 1] : [this.slot];
+  }
+
   save() {
     try {
       localStorage.setItem(this.key, this.ticket);
       localStorage.setItem(
         this.key + "-selection",
-        JSON.stringify({ ticket: this.ticket, cars: this.cars }),
+        JSON.stringify({ ticket: this.ticket, cars: this.cars, slots: this.slots }),
       );
       if (this.oldKey) localStorage.removeItem(this.oldKey);
     } catch {

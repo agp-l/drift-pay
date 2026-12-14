@@ -1,5 +1,5 @@
-import { RideTerminal } from "./ride-terminal.js?v=7";
-import { TicketSession } from "./ticket-session.js?v=3";
+import { RideTerminal } from "./ride-terminal.js?v=8";
+import { TicketSession } from "./ticket-session.js?v=4";
 
 import { OperatorSettings } from "./operator-settings.js";
 
@@ -57,33 +57,35 @@ export class TwoCarTerminal {
         } catch {}
         return;
       }
-      const invalidPair = ride.session.cars === 2 && (index ^ 1) >= updated.capacity;
-      if (updated.price !== this.settings.price || invalidPair) {
+      const invalidGroup = ride.session.slots.some(slot => slot > updated.capacity);
+      if (updated.price !== this.settings.price || invalidGroup) {
         ride.session.ticket = crypto.randomUUID();
-        if (invalidPair) ride.session.cars = 1;
+        if (invalidGroup) ride.session.restoreSelection({cars: 1});
         ride.session.save();
       }
     });
   }
 
   label(ride) { return "Auto " + (this.rides.indexOf(ride) + 1); }
-  partner(ride) { return this.rides[this.rides.indexOf(ride) ^ 1]; }
-  pairLabel(ride) {
-    const first = 2 * Math.floor(this.rides.indexOf(ride) / 2) + 1;
-    return "Auta " + first + " a " + (first + 1);
+  groupLabel(ride) {
+    return "Auta " + [...ride.session.slots].sort((a,b) => a-b).join(", ");
   }
-  pairAction(ride) {
-    return this.capacity === 2 ? "Zaplatit obě auta společně" : "Zaplatit společně · " + this.pairLabel(ride);
-  }
-  isJoint(ride) {
-    return ride?.session.cars === 2 && !ride.retiredEmpty &&
-      !(this.rides.indexOf(ride) >= this.capacity && quoted(ride)) &&
-      !(ride.receipt?.end && !secondsLeft(ride));
+  reservedByOther(ride) {
+    return this.rides.some(owner => owner !== ride && !owner.retiredEmpty &&
+      owner.session.cars > 1 && owner.session.slots.includes(ride.session.slot) &&
+      !(owner.session.slot > this.capacity && quoted(owner)) &&
+      !(owner.receipt?.end && !secondsLeft(owner)));
   }
   canOperate(ride) { return !ride.panel.hidden && !this.starting; }
-  canJoin(ride) {
-    const other = this.partner(ride);
-    return other && this.rides.indexOf(other) < this.capacity && !other.busy && available(other) && !this.isJoint(other);
+  selectableSlots(ride) {
+    const slots = ride.session.slots.filter(slot => slot <= this.capacity);
+    for (const other of this.rides) {
+      const slot = other.session.slot;
+      if (slot > this.capacity || slots.includes(slot) || other.busy || !available(other) ||
+          this.reservedByOther(other) || (other.session.cars > 1 && quoted(other))) continue;
+      slots.push(slot);
+    }
+    return slots.slice(0, Math.floor(9999999 / this.settings.price));
   }
   ready() {
     return this.rides.filter(ride => !ride.panel.hidden && ride.receipt?.readyToStart && !ride.busy);
@@ -114,7 +116,7 @@ export class TwoCarTerminal {
 
   update() {
     const eligible = this.rides.filter((ride, index) =>
-      !ride.retiredEmpty && (index < this.capacity || !available(ride)) && !this.isJoint(this.partner(ride)));
+      !ride.retiredEmpty && (index < this.capacity || !available(ride)) && !this.reservedByOther(ride));
     const offers = eligible.filter(quoted);
     const preparing = this.checkout?.busy && !this.checkout.receipt && eligible.includes(this.checkout);
     if (!preparing && !offers.includes(this.checkout)) this.checkout = offers[0];
@@ -137,8 +139,13 @@ export class TwoCarTerminal {
           ride.panel.querySelector("progress").value = Math.min(sec, r.rideSeconds);
         }
       }
-      const together = ride.panel.querySelector('[data-action="cars"][data-count="2"]');
-      if (together) together.hidden = !this.canJoin(ride);
+      const picker = ride.panel.querySelector(".count-picker");
+      if (picker) {
+        const limit = this.selectableSlots(ride).length;
+        picker.querySelectorAll("button").forEach(button => {
+          button.disabled = ride.busy || Number(button.dataset.count) > limit;
+        });
+      }
       const start = ride.panel.querySelector('[data-action="start"]');
       if (start) start.disabled = Boolean(this.starting || ride.busy);
     });
@@ -167,14 +174,14 @@ export class TwoCarTerminal {
         else ride.retiredEmpty = true;
       } else {
         await ride.begin();
-        if (quoted(ride) && ride.session.cars === 2 && (index ^ 1) >= this.capacity) {
+        if (quoted(ride) && ride.session.slots.some(slot => slot > this.capacity)) {
           ride.session.ticket = crypto.randomUUID();
-          ride.session.cars = 1;
+          ride.session.restoreSelection({cars: 1});
           await ride.begin();
         }
       }
     }));
-    if (this.rides.every(quoted)) this.checkout = this.rides[0];
+    this.checkout = this.rides.find(ride => quoted(ride) && ride.session.cars > 1) ?? this.checkout;
     this.update();
     setInterval(() => this.update(), 250);
   }

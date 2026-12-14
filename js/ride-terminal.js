@@ -25,13 +25,14 @@ export class RideTerminal {
       ticket,
       station,
       cars,
+      slots: this.session.slots,
       pin,
       price,
       revision: this.receipt?.revision ?? 0,
     });
   }
   carLabel() {
-    return this.receipt.cars === 2 ? this.board.pairLabel(this) : this.board.label(this);
+    return this.receipt.cars > 1 ? this.board.groupLabel(this) : this.board.label(this);
   }
   price() {
     return new Intl.NumberFormat("cs-CZ").format(this.receipt.amount) + " Kč";
@@ -92,13 +93,17 @@ export class RideTerminal {
   }
 
   showQuote() {
-    const joint = this.receipt.cars === 2;
+    const joint = this.receipt.cars > 1;
     this.panel.innerHTML =
       '<div class="quote-heading">' + (joint ? "Společná platba · " : "Platba · ") + this.carLabel() +
       (joint || this.receipt.amount !== this.board.settings.price ? ' · <b>' + this.price() + '</b>' : '') + '</div>' +
-      '<button class="payment-switch" data-action="cars" data-count="' + (joint ? 1 : 2) + '">' +
-      (joint ? "Zpět na platbu za jedno auto" : this.board.pairAction(this)) + '</button>' +
       '<img class="qr" alt="QR kód pro platbu za jízdu">' +
+      '<div class="count-picker" role="group" aria-label="Počet aut"><span>Počet aut</span>' +
+      Array.from({length: this.board.capacity}, (_, i) => {
+        const n = i + 1;
+        return '<button type="button" data-action="cars" data-count="' + n +
+          '" aria-pressed="' + (n === this.session.cars) + '">' + n + '</button>';
+      }).join("") + '</div>' +
       button("check", "Platbu jsem odeslal") +
       '<details class="transfer"><summary>Údaje pro ruční převod</summary><dl><dt>Číslo účtu</dt><dd class="account"></dd><dt>Částka</dt><dd>' +
       this.price() +
@@ -140,13 +145,13 @@ export class RideTerminal {
     this.panel.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
       this.receipt = await this.request(action, pin);
-      if (action === "finish") {
+      if (action === "finish" && this.session.slot <= this.board.capacity) {
         this.session.ticket = crypto.randomUUID();
-        this.session.cars = 1;
+        this.session.restoreSelection({cars: 1});
         this.session.save();
         this.receipt = await this.request("create");
       }
-      this.session.cars = this.receipt.cars;
+      this.session.restoreSelection(this.receipt);
       if (this.session.legacy && this.receipt.payload && this.receipt.minutes !== 10) {
         this.session.ticket = crypto.randomUUID();
         this.receipt = await this.request("create");
@@ -188,8 +193,9 @@ export class RideTerminal {
     if (!action || this.busy || !this.board.canOperate(this)) return;
     if (action === "cars") {
       const count = Number(event.target.closest("button").dataset.count);
-      if (count === this.session.cars || (count === 2 && !this.board.canJoin(this))) return;
-      this.session.cars = count;
+      const slots = this.board.selectableSlots(this);
+      if (!Number.isInteger(count) || count < 1 || count > slots.length || count === this.session.cars) return;
+      this.session.restoreSelection({cars: count, slots: slots.slice(0, count)});
       this.session.ticket = crypto.randomUUID();
       return this.begin();
     }
@@ -212,7 +218,7 @@ export class RideTerminal {
       return;
     }
     if (action === "new") {
-      this.session.cars = 1;
+      this.session.restoreSelection({cars: 1});
       this.session.legacy = false;
       if (this.session.oldKey) this.session.clearLink();
       this.session.ticket = crypto.randomUUID();

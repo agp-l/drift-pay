@@ -38,6 +38,13 @@ try {
         throw new RuntimeException('Invalid capacity accepted');
     } catch (InvalidArgumentException $expected) {}
     verify($service->settings()['capacity'] === 4 && $service->settings()['price'] === 50, 'Atomic settings update');
+    foreach ([3,4] as $count) {
+        $request = ['ticket'=>sprintf('00000000-0000-0000-0000-%012d', 10+$count),
+            'station'=>1, 'cars'=>$count, 'slots'=>range(1,$count)];
+        $groupQuote = $service->handle('create',$request);
+        verify($groupQuote['amount'] === 50*$count && $groupQuote['slots'] === $request['slots'], 'Group amount and slots');
+        verify($service->handle('resume',$request)['slots'] === $request['slots'], 'Restored group');
+    }
     $quote = $service->handle('create', $input);
     verify($quote['amount'] === 100 && $calls === 0, 'Two-car quote');
     $service->setPrice(['price'=>75, 'pin'=>'test']);
